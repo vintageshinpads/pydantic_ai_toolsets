@@ -332,7 +332,3 @@ from pydantic_ai_toolsets import create_cot_toolset
 agent = Agent("openai:gpt-4", toolsets=[create_cot_toolset()])
 result = await agent.run("Solve this complex problem step by step")
 ```
-
-## License
-
-[Add your license information here]
