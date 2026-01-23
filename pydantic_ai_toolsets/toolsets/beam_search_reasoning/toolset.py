@@ -492,7 +492,11 @@ def get_beam_system_prompt(storage: BeamStorageProtocol | None = None) -> str:
     Returns:
         System prompt section with current beam state, or base prompt if no candidates.
     """
-    if storage is None or not storage.candidates:
+    if storage is None:
+        return BEAM_SYSTEM_PROMPT
+    if not hasattr(storage, "candidates"):
+        return BEAM_SYSTEM_PROMPT
+    if not storage.candidates:
         return BEAM_SYSTEM_PROMPT
 
     lines: list[str] = [BEAM_SYSTEM_PROMPT, "", "## Current State"]

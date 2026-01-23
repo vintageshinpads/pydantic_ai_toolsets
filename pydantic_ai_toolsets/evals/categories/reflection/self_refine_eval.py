@@ -8,6 +8,7 @@ from pydantic_evals import Case, Dataset
 from pydantic_ai_toolsets.evals.base import AgentRunner
 from pydantic_ai_toolsets.evals.config import EvaluationConfig
 from pydantic_ai_toolsets.evals.datasets.reflection_cases import REFLECTION_CASES
+from pydantic_ai_toolsets.evals.evaluators import create_evaluators
 
 try:
     from pydantic_ai_toolsets.toolsets.self_refine import SelfRefineStorage, create_self_refine_toolset
@@ -77,7 +78,7 @@ def create_self_refine_dataset(config: EvaluationConfig) -> tuple[Dataset, Calla
     dataset = Dataset(
         name="self_refine_toolset_evaluation",
         cases=pydantic_cases,
-        evaluators=[],
+        evaluators=create_evaluators(config),
     )
 
     return dataset, self_refine_task

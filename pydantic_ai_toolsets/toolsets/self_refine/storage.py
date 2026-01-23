@@ -72,6 +72,23 @@ class SelfRefineStorageProtocol(Protocol):
         """
         ...
 
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+        
+        Args:
+            item_id: ID of the item (output_id or feedback_id)
+            link_id: ID of the link
+        """
+        ...
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+        
+        Args:
+            link_id: ID of the link
+        """
+        ...
+
 
 @dataclass
 class SelfRefineStorage:
@@ -101,6 +118,8 @@ class SelfRefineStorage:
     _outputs: dict[str, RefinementOutput] = field(default_factory=dict)
     _feedbacks: dict[str, Feedback] = field(default_factory=dict)
     _metrics: UsageMetrics | None = field(default=None)
+    _links: dict[str, list[str]] = field(default_factory=dict)  # item_id -> list of link IDs
+    _linked_from: list[str] = field(default_factory=list)  # list of link IDs where this storage is target
 
     def __init__(self, *, track_usage: bool = False) -> None:
         """Initialize storage with optional metrics tracking.
@@ -111,6 +130,8 @@ class SelfRefineStorage:
         self._outputs = {}
         self._feedbacks = {}
         self._metrics = None
+        self._links = {}
+        self._linked_from = []
         if track_usage:
             import os
 
@@ -215,5 +236,75 @@ class SelfRefineStorage:
         """Clear all outputs, feedbacks, and reset metrics."""
         self._outputs.clear()
         self._feedbacks.clear()
+        self._links.clear()
+        self._linked_from.clear()
         if self._metrics:
             self._metrics.clear()
+
+    @property
+    def links(self) -> dict[str, list[str]]:
+        """Get outgoing links dictionary (item_id -> list of link IDs)."""
+        return self._links
+
+    @property
+    def linked_from(self) -> list[str]:
+        """Get incoming links list (link IDs where this storage is target)."""
+        return self._linked_from
+
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+
+        Args:
+            item_id: ID of the item (output_id or feedback_id)
+            link_id: ID of the link
+        """
+        if item_id not in self._links:
+            self._links[item_id] = []
+        if link_id not in self._links[item_id]:
+            self._links[item_id].append(link_id)
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+
+        Args:
+            link_id: ID of the link
+        """
+        if link_id not in self._linked_from:
+            self._linked_from.append(link_id)
+
+    def get_state_summary(self) -> str:
+        """Get a human-readable summary of the storage state.
+
+        Returns:
+            Formatted string summary of outputs and feedbacks.
+        """
+        stats = self.get_statistics()
+        lines: list[str] = []
+        lines.append(f"Self-Refine: {stats['total_outputs']} outputs, {stats['total_feedbacks']} feedbacks")
+        if stats["final_outputs"] > 0:
+            lines.append(f"  - {stats['final_outputs']} final outputs")
+        if stats["max_iteration"] > 0:
+            lines.append(f"  - Max iteration: {stats['max_iteration']}")
+        if self._outputs:
+            latest_output = list(self._outputs.values())[-1]
+            lines.append(f"  Latest output: {latest_output.content[:100]}..." if len(latest_output.content) > 100 else f"  Latest output: {latest_output.content}")
+        return "\n".join(lines)
+
+    def get_outputs_for_linking(self) -> list[dict[str, str]]:
+        """Get list of linkable items with their IDs and descriptions.
+
+        Returns:
+            List of dictionaries with 'id' and 'description' keys for outputs and feedbacks.
+        """
+        linkable_items: list[dict[str, str]] = []
+        # Add outputs
+        for output_id, output in self._outputs.items():
+            description = f"Output {output_id} (iteration {output.iteration}): {output.content[:100]}..." if len(output.content) > 100 else f"Output {output_id} (iteration {output.iteration}): {output.content}"
+            if output.is_final:
+                description += " [FINAL]"
+            linkable_items.append({"id": output_id, "description": description})
+        # Add feedbacks
+        for feedback_id, feedback in self._feedbacks.items():
+            description = f"Feedback {feedback_id} for output {feedback.output_id}: {feedback.content[:100]}..." if len(feedback.content) > 100 else f"Feedback {feedback_id} for output {feedback.output_id}: {feedback.content}"
+            linkable_items.append({"id": feedback_id, "description": description})
+        return linkable_items

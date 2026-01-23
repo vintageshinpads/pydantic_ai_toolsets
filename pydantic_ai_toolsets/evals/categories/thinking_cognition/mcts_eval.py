@@ -8,6 +8,7 @@ from pydantic_evals import Case, Dataset
 from pydantic_ai_toolsets.evals.base import AgentRunner
 from pydantic_ai_toolsets.evals.config import EvaluationConfig
 from pydantic_ai_toolsets.evals.datasets.thinking_cases import THINKING_CASES
+from pydantic_ai_toolsets.evals.evaluators import create_evaluators
 
 try:
     from pydantic_ai_toolsets.toolsets.monte_carlo_reasoning import MCTSStorage, create_mcts_toolset
@@ -77,7 +78,7 @@ def create_mcts_dataset(config: EvaluationConfig) -> tuple[Dataset, Callable]:
     dataset = Dataset(
         name="mcts_toolset_evaluation",
         cases=pydantic_cases,
-        evaluators=[],
+        evaluators=create_evaluators(config),
     )
 
     return dataset, mcts_task

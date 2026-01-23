@@ -52,8 +52,33 @@ async def compare_thinking_toolsets(
             else:
                 case_results = getattr(report, "case_results", [])
             
+            # Helper function to extract passed status
+            def extract_passed(case_result: Any) -> bool:
+                """Extract passed status from a case result."""
+                if hasattr(case_result, "passed"):
+                    return bool(case_result.passed)
+                if hasattr(case_result, "error") and case_result.error:
+                    return False
+                if hasattr(case_result, "exception") and case_result.exception:
+                    return False
+                if hasattr(case_result, "evaluator_results") and case_result.evaluator_results:
+                    evaluator_results = case_result.evaluator_results
+                    if isinstance(evaluator_results, dict):
+                        for eval_name, eval_result in evaluator_results.items():
+                            if isinstance(eval_result, bool):
+                                if not eval_result:
+                                    return False
+                            elif hasattr(eval_result, "value"):
+                                if not bool(eval_result.value):
+                                    return False
+                            elif isinstance(eval_result, dict):
+                                if "value" in eval_result and not bool(eval_result["value"]):
+                                    return False
+                        return True
+                return True
+            
             num_cases = len(case_results) if case_results else 0
-            passed = sum(1 for r in case_results if getattr(r, "passed", False)) if case_results else 0
+            passed = sum(1 for r in case_results if extract_passed(r)) if case_results else 0
             failed = num_cases - passed
             
             # Extract summary stats if available

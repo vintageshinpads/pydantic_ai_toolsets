@@ -2,6 +2,39 @@
 
 A comprehensive collection of reasoning, reflection, and multi-agent toolsets for pydantic-ai agents.
 
+## Overview
+
+This package provides a rich set of toolsets that can be used individually or combined to create powerful multi-stage workflows:
+
+- **Reasoning Toolsets**: Chain of Thought, Tree of Thought, Graph of Thought, Beam Search, Monte Carlo Tree Search
+- **Reflection Toolsets**: Reflection, Self-Refine, Self-Ask
+- **Multi-Agent Toolsets**: Multi-Persona Analysis, Multi-Persona Debate
+- **Utility Toolsets**: Search, Todo
+- **Meta-Orchestrator**: Workflow coordination and multi-toolset management
+
+### Key Features
+
+- ✅ **Zero Breaking Changes**: All toolsets work standalone or combined
+- ✅ **Automatic Collision Resolution**: Dynamic runtime aliasing prevents function name conflicts
+- ✅ **Workflow Templates**: Pre-built combinations for common scenarios (Research Assistant, Creative Problem Solver, Strategic Decision Maker, Code Architect)
+- ✅ **Intelligent Prompt Combination**: System prompts adapt when toolsets are combined
+- ✅ **Cross-Toolset Linking**: Create explicit relationships between outputs from different toolsets
+- ✅ **Unified State Management**: Access state across all active toolsets
+- ✅ **Usage Tracking**: Built-in metrics for monitoring token usage and performance
+
+### Quick Start
+
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_cot_toolset, CoTStorage
+
+storage = CoTStorage()
+agent = Agent("openai:gpt-4", toolsets=[create_cot_toolset(storage)])
+result = await agent.run("Solve this problem step by step")
+```
+
+For combining toolsets, see [Best Practices for Combining Toolsets](#best-practices-for-combining-toolsets).
+
 ## Table of Contents
 
 - [Reasoning & Thinking Toolsets](#reasoning--thinking-toolsets)
@@ -11,6 +44,13 @@ A comprehensive collection of reasoning, reflection, and multi-agent toolsets fo
 - [Multi-Agent Toolsets](#multi-agent-toolsets)
   - [Multi-Agent Toolsets Comparison](#multi-agent-toolsets-comparison)
 - [Utility Toolsets](#utility-toolsets)
+- [Combining Toolsets](#combining-toolsets)
+  - [Three Ways to Combine Toolsets](#three-ways-to-combine-toolsets)
+  - [Workflow Templates](#workflow-templates)
+  - [Best Practices for Combining Toolsets](#best-practices-for-combining-toolsets)
+  - [Combination Examples](#combination-examples)
+- [Meta-Orchestrator](#meta-orchestrator)
+- [Running Evaluations](#running-evaluations)
 
 ---
 
@@ -316,6 +356,899 @@ A comprehensive collection of reasoning, reflection, and multi-agent toolsets fo
 
 ---
 
+## Combining Toolsets
+
+### Overview
+
+You can combine multiple toolsets to create powerful multi-stage workflows. When combining toolsets, the system automatically handles function name collisions through dynamic runtime aliasing, ensuring zero breaking changes to existing code.
+
+### Three Ways to Combine Toolsets
+
+There are three approaches to combining toolsets, each suited for different scenarios:
+
+#### 1. **`create_workflow_agent()` - High-Level (Recommended for Most Cases)**
+
+**What it does:** Creates a complete agent with workflow template, automatic toolset combination, orchestrator setup, and optimized system prompts.
+
+**Best for:**
+- ✅ Using predefined workflow templates (Research Assistant, Creative Problem Solver, etc.)
+- ✅ Production systems requiring workflow tracking
+- ✅ Multi-stage workflows with clear transitions
+- ✅ When you want orchestrator features (unified state, cross-toolset linking, progress tracking)
+- ✅ Quick setup with minimal configuration
+
+**Example:**
+```python
+from pydantic_ai_toolsets import (
+    RESEARCH_ASSISTANT,
+    create_search_toolset,
+    create_self_ask_toolset,
+    create_self_refine_toolset,
+    create_todo_toolset,
+    SearchStorage,
+    SelfAskStorage,
+    SelfRefineStorage,
+    TodoStorage,
+    MetaOrchestratorStorage,
+    create_workflow_agent,
+)
+
+storages = {
+    "search": SearchStorage(),
+    "self_ask": SelfAskStorage(),
+    "self_refine": SelfRefineStorage(),
+    "todo": TodoStorage(),
+}
+
+toolsets = [
+    create_search_toolset(storages["search"], id="search"),
+    create_self_ask_toolset(storages["self_ask"], id="self_ask"),
+    create_self_refine_toolset(storages["self_refine"], id="self_refine"),
+    create_todo_toolset(storages["todo"], id="todo"),
+]
+
+orchestrator_storage = MetaOrchestratorStorage()
+
+agent = create_workflow_agent(
+    model="openai:gpt-4",
+    workflow_template=RESEARCH_ASSISTANT,
+    toolsets=toolsets,
+    storages=storages,
+    orchestrator_storage=orchestrator_storage,
+    additional_system_prompt="Always cite sources.",
+)
+
+result = await agent.run("Research quantum computing")
+```
+
+**Advantages:**
+- ✅ One function call sets up everything
+- ✅ Automatic orchestrator integration
+- ✅ Workflow-aware system prompts
+- ✅ Built-in progress tracking
+- ✅ Cross-toolset linking support
+
+**When NOT to use:**
+- ❌ Simple 2-toolset combinations without workflow needs
+- ❌ Custom workflows that don't fit templates
+- ❌ When you need fine-grained control over agent creation
+
+---
+
+#### 2. **`create_combined_toolset()` - Mid-Level (Custom Workflows)**
+
+**What it does:** Combines toolsets and generates system prompts, but you create the agent yourself. Can optionally include orchestrator.
+
+**Best for:**
+- ✅ Custom workflows that don't match predefined templates
+- ✅ When you need control over agent creation
+- ✅ Experimenting with novel toolset combinations
+- ✅ Simple 2-3 toolset combinations
+- ✅ When you want orchestrator features but custom workflow logic
+
+**Example:**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import (
+    create_cot_toolset,
+    create_reflection_toolset,
+    create_meta_orchestrator_toolset,
+    CoTStorage,
+    ReflectionStorage,
+    MetaOrchestratorStorage,
+    create_combined_toolset,
+)
+
+cot_storage = CoTStorage()
+reflection_storage = ReflectionStorage()
+orchestrator_storage = MetaOrchestratorStorage()
+
+cot_toolset = create_cot_toolset(cot_storage, id="cot")
+reflection_toolset = create_reflection_toolset(reflection_storage, id="reflection")
+orchestrator_toolset = create_meta_orchestrator_toolset(orchestrator_storage, id="orchestrator")
+
+prefix_map = {
+    "cot": "cot_",
+    "reflection": "reflection_",
+}
+
+storages_map = {
+    "cot": cot_storage,
+    "reflection": reflection_storage,
+}
+
+# Combine toolsets
+combined_toolset, combined_prompt = create_combined_toolset(
+    toolsets=[cot_toolset, reflection_toolset],
+    storages=storages_map,
+    prefix_map=prefix_map,
+    orchestrator=orchestrator_toolset,  # Optional
+    auto_prefix=True,
+)
+
+# Create agent yourself
+agent = Agent(
+    "openai:gpt-4",
+    system_prompt=combined_prompt,
+    toolsets=[combined_toolset],
+)
+
+result = await agent.run("Solve this problem step by step, then refine")
+```
+
+**Advantages:**
+- ✅ More control over agent configuration
+- ✅ Can use custom workflow logic
+- ✅ Still gets automatic prefixing and prompt combination
+- ✅ Can optionally include orchestrator
+- ✅ Good for custom combinations
+
+**When NOT to use:**
+- ❌ When workflow templates fit your needs (use `create_workflow_agent()` instead)
+- ❌ When you need full low-level control (use `CombinedToolset` directly)
+
+---
+
+#### 3. **Direct `CombinedToolset` - Low-Level (Full Control)**
+
+**What it does:** Uses pydantic-ai's `CombinedToolset` directly. You handle prefixing, prompt combination, and orchestrator setup manually.
+
+**Best for:**
+- ✅ Maximum control over every aspect
+- ✅ Custom prefixing strategies
+- ✅ Manual prompt combination
+- ✅ Advanced use cases requiring fine-grained control
+- ✅ When you're building custom combination logic
+
+**Example:**
+```python
+from pydantic_ai import Agent
+from pydantic_ai.toolsets import CombinedToolset
+from pydantic_ai_toolsets import (
+    create_cot_toolset,
+    create_tot_toolset,
+    CoTStorage,
+    ToTStorage,
+    get_cot_system_prompt,
+    get_tot_system_prompt,
+)
+
+cot_storage = CoTStorage()
+tot_storage = ToTStorage()
+
+cot_toolset = create_cot_toolset(cot_storage, id="cot")
+tot_toolset = create_tot_toolset(tot_storage, id="tot")
+
+# Manual prefixing
+prefixed_cot = cot_toolset.prefixed("cot_")
+prefixed_tot = tot_toolset.prefixed("tot_")
+
+# Manual combination
+combined_toolset = CombinedToolset([prefixed_cot, prefixed_tot])
+
+# Manual prompt combination
+cot_prompt = get_cot_system_prompt(cot_storage)
+tot_prompt = get_tot_system_prompt(tot_storage)
+combined_prompt = f"{cot_prompt}\n\n{tot_prompt}"
+
+# Create agent
+agent = Agent(
+    "openai:gpt-4",
+    system_prompt=combined_prompt,
+    toolsets=[combined_toolset],
+)
+
+result = await agent.run("Solve using both sequential and tree reasoning")
+```
+
+**Advantages:**
+- ✅ Complete control over every step
+- ✅ Custom prefixing logic
+- ✅ Custom prompt combination
+- ✅ No abstractions
+
+**When NOT to use:**
+- ❌ Most use cases (prefer higher-level methods)
+- ❌ When you want automatic optimizations
+- ❌ When workflow templates fit your needs
+
+---
+
+### Comparison Table
+
+| Feature | `create_workflow_agent()` | `create_combined_toolset()` | `CombinedToolset` Direct |
+|---------|---------------------------|----------------------------|-------------------------|
+| **Ease of Use** | ⭐⭐⭐⭐⭐ Easiest | ⭐⭐⭐⭐ Easy | ⭐⭐ Requires manual setup |
+| **Workflow Templates** | ✅ Built-in support | ⚠️ Optional | ❌ Manual |
+| **Orchestrator** | ✅ Automatic setup | ⚠️ Optional | ❌ Manual |
+| **Auto Prefixing** | ✅ Automatic | ✅ Automatic | ❌ Manual |
+| **Prompt Combination** | ✅ Optimized for workflows | ✅ Automatic | ❌ Manual |
+| **Agent Creation** | ✅ Included | ❌ You create it | ❌ You create it |
+| **Control Level** | Low (high-level) | Medium | High (low-level) |
+| **Best For** | Production workflows | Custom workflows | Advanced use cases |
+| **Setup Lines** | ~15 lines | ~20 lines | ~30+ lines |
+
+### Quick Decision Guide
+
+**Use `create_workflow_agent()` if:**
+- Your workflow matches a template (Research Assistant, Creative Problem Solver, etc.)
+- You need workflow tracking and orchestrator features
+- You want the easiest setup
+
+**Use `create_combined_toolset()` if:**
+- You have a custom workflow
+- You want control but still need automatic prefixing/prompts
+- You're combining 2-3 toolsets
+
+**Use `CombinedToolset` directly if:**
+- You need maximum control
+- You're building custom combination logic
+- You have advanced requirements
+
+### Function Name Collisions
+
+Many toolsets share common function names (e.g., `read_state`, `create_node`, `evaluate`). When combining toolsets, these collisions are automatically resolved by prefixing tool names at runtime:
+
+- **Chain of Thought** tools become `cot_write_thoughts`, `cot_read_thoughts`, etc.
+- **Tree of Thought** tools become `tot_create_node`, `tot_evaluate_branch`, etc.
+- **Self-Ask** tools become `self_ask_ask_main_question`, `self_ask_answer_question`, etc.
+
+This prefixing happens **only when toolsets are combined** - standalone toolsets keep their original function names for backward compatibility.
+
+### Dynamic Runtime Aliasing
+
+The aliasing system uses the official Pydantic-AI API (`AbstractToolset.prefixed()` and `CombinedToolset`) to create aliased toolsets at runtime. This means:
+
+- ✅ **Zero breaking changes** - Original toolsets remain unchanged
+- ✅ **Automatic collision detection** - Prefixes are applied only when needed
+- ✅ **Transparent to agents** - System prompts are automatically updated with prefixed tool names
+- ✅ **No source code modifications** - All aliasing happens at runtime
+
+### System Prompt Combination
+
+When toolsets are combined, their system prompts are intelligently merged:
+
+1. **Standalone prompts** are used when a toolset is used alone
+2. **Combination prompts** are generated when toolsets are part of a multi-toolset workflow
+3. **Workflow instructions** are added when using predefined workflow templates
+4. **Tool name updates** automatically reflect prefixed tool names in prompts
+
+The combined prompt provides context-aware guidance, explaining:
+- How each toolset fits into the overall workflow
+- How to transition between toolsets
+- How to link outputs from different toolsets
+- The role of each toolset in the combination
+
+### Workflow Templates
+
+Predefined workflow templates provide ready-to-use patterns for common problem-solving scenarios:
+
+#### Research Assistant
+
+**Toolsets:** Search → Self-Ask → Self-Refine → Todo
+
+**Perfect for:** Research tasks requiring information gathering, decomposition, and refinement
+
+**Workflow:**
+1. **Research Stage**: Gather information from the web using search tools
+2. **Decompose Stage**: Break down complex questions into sub-questions and compose final answer
+3. **Refine Stage**: Refine the output through iterative feedback cycles
+4. **Track Stage**: Track completed tasks and manage workflow
+
+**Use Case:** Researching a topic, gathering sources, breaking down complex questions, and producing polished research reports.
+
+#### Creative Problem Solver
+
+**Toolsets:** Multi-Persona Analysis → Graph of Thoughts → Reflection
+
+**Perfect for:** Complex problems needing diverse perspectives and synthesis
+
+**Workflow:**
+1. **Analyze Stage**: Gather diverse perspectives using multiple personas
+2. **Explore Stage**: Explore multiple reasoning paths using graph structure
+3. **Reflect Stage**: Reflect on and refine the solution through critique cycles
+
+**Use Case:** Solving complex problems that benefit from multiple expert viewpoints, exploring interconnected solution paths, and refining creative solutions.
+
+#### Strategic Decision Maker
+
+**Toolsets:** Multi-Persona Debate → MCTS → Reflection
+
+**Perfect for:** High-stakes decisions requiring expert debate and exploration
+
+**Workflow:**
+1. **Debate Stage**: Engage in structured debate between multiple expert personas
+2. **Explore Stage**: Explore decision space using Monte Carlo Tree Search
+3. **Reflect Stage**: Reflect on and refine the decision through critique cycles
+
+**Use Case:** Making strategic business decisions, evaluating complex options with multiple stakeholders, and exploring decision trees with uncertainty.
+
+#### Code Architect
+
+**Toolsets:** Self-Ask → Tree of Thoughts → Reflection → Todo
+
+**Perfect for:** Software architecture requiring decomposition, exploration, and task tracking
+
+**Workflow:**
+1. **Decompose Stage**: Decompose architecture problem into sub-questions
+2. **Explore Stage**: Explore multiple architectural approaches using tree structure
+3. **Reflect Stage**: Reflect on and refine the architecture through critique cycles
+4. **Track Stage**: Track architectural components and tasks
+
+**Use Case:** Designing software architectures, exploring architectural patterns, decomposing complex systems, and tracking implementation tasks.
+
+---
+
+## Best Practices for Combining Toolsets
+
+### When to Use Each Combination Method
+
+**Use `create_workflow_agent()` (Method 1) When:**
+- ✅ Your use case matches one of the predefined templates (Research Assistant, Creative Problem Solver, Strategic Decision Maker, Code Architect)
+- ✅ You want structured, stage-based workflows with clear transitions
+- ✅ You need workflow tracking and progress monitoring via orchestrator
+- ✅ You want automatic system prompt generation optimized for combinations
+- ✅ You're building production systems that benefit from proven patterns
+- ✅ You need cross-toolset linking and unified state management
+
+**Use `create_combined_toolset()` (Method 2) When:**
+- ✅ You need a custom workflow that doesn't fit existing templates
+- ✅ You want more control over agent creation but still need automatic prefixing/prompts
+- ✅ You're experimenting with novel toolset combinations
+- ✅ You're combining 2-3 toolsets for a simple workflow
+- ✅ You want orchestrator features but custom workflow logic
+- ✅ You need fine-grained control over agent configuration
+
+**Use `CombinedToolset` Directly (Method 3) When:**
+- ✅ You need maximum control over every aspect of combination
+- ✅ You're building custom combination logic or abstractions
+- ✅ You have advanced requirements not covered by higher-level methods
+- ✅ You want to implement custom prefixing or prompt combination strategies
+- ✅ You're integrating with custom frameworks or systems
+
+**Quick Reference:**
+- **Most users:** Start with `create_workflow_agent()` - it handles everything automatically
+- **Custom workflows:** Use `create_combined_toolset()` for flexibility with automatic features
+- **Advanced use cases:** Use `CombinedToolset` directly for full control
+
+### Choosing the Right Combination Strategy
+
+#### 1. **Sequential Processing Workflows** (Information → Reasoning → Refinement)
+
+**Pattern:** Information Gathering → Decomposition/Reasoning → Refinement → Tracking
+
+**Best Toolsets:**
+- **Start with:** Search, Multi-Persona Analysis, or Self-Ask (information gathering/decomposition)
+- **Middle:** CoT, ToT, GoT, Beam Search, or MCTS (reasoning/exploration)
+- **End with:** Reflection or Self-Refine (refinement)
+- **Optional:** Todo (task tracking)
+
+**Example Scenarios:**
+- Research tasks: `Search → Self-Ask → Self-Refine → Todo`
+- Code architecture: `Self-Ask → ToT → Reflection → Todo`
+- Analysis tasks: `Search → CoT → Reflection`
+
+**Why This Works:**
+- Information gathering provides context for reasoning
+- Reasoning toolsets explore solutions systematically
+- Refinement toolsets polish outputs
+- Clear data flow from one stage to the next
+
+#### 2. **Multi-Perspective Workflows** (Diverse Views → Synthesis → Refinement)
+
+**Pattern:** Multiple Perspectives → Exploration → Refinement
+
+**Best Toolsets:**
+- **Start with:** Multi-Persona Analysis or Multi-Persona Debate (diverse perspectives)
+- **Middle:** GoT, ToT, or Beam Search (explore synthesized perspectives)
+- **End with:** Reflection (refine final solution)
+
+**Example Scenarios:**
+- Creative problem solving: `Multi-Persona Analysis → GoT → Reflection`
+- Strategic decisions: `Multi-Persona Debate → MCTS → Reflection`
+- Complex analysis: `Multi-Persona Analysis → ToT → Reflection`
+
+**Why This Works:**
+- Personas provide diverse expert viewpoints
+- Exploration toolsets systematically evaluate synthesized perspectives
+- Reflection ensures high-quality final output
+- Combines breadth (personas) with depth (exploration)
+
+#### 3. **Exploration-Heavy Workflows** (Reasoning → Exploration → Refinement)
+
+**Pattern:** Initial Reasoning → Deep Exploration → Refinement
+
+**Best Toolsets:**
+- **Start with:** CoT or Self-Ask (initial reasoning/decomposition)
+- **Middle:** ToT, GoT, Beam Search, or MCTS (deep exploration)
+- **End with:** Reflection or Self-Refine (refinement)
+
+**Example Scenarios:**
+- Complex problem solving: `CoT → ToT → Reflection`
+- Decision making: `Self-Ask → MCTS → Reflection`
+- Architecture design: `Self-Ask → ToT → Reflection → Todo`
+
+**Why This Works:**
+- Initial reasoning establishes problem structure
+- Exploration toolsets find optimal solutions
+- Refinement ensures quality
+- Good for problems requiring both structure and exploration
+
+#### 4. **Information-Heavy Workflows** (Research → Decomposition → Refinement)
+
+**Pattern:** Research → Question Decomposition → Answer Composition → Refinement
+
+**Best Toolsets:**
+- **Start with:** Search (information gathering)
+- **Middle:** Self-Ask (decomposition and composition)
+- **End with:** Self-Refine or Reflection (refinement)
+- **Optional:** Todo (tracking research tasks)
+
+**Example Scenarios:**
+- Research reports: `Search → Self-Ask → Self-Refine → Todo`
+- Fact-finding missions: `Search → Self-Ask → Reflection`
+- Literature reviews: `Search → Self-Ask → Self-Refine`
+
+**Why This Works:**
+- Search provides current, authoritative information
+- Self-Ask breaks complex questions into manageable parts
+- Refinement ensures accuracy and completeness
+- Perfect for research-intensive tasks
+
+### Toolset Compatibility Guidelines
+
+#### ✅ **Good Combinations:**
+
+1. **Search + Self-Ask + Self-Refine**
+   - Search provides information → Self-Ask decomposes → Self-Refine polishes
+   - Clear sequential flow
+
+2. **Multi-Persona Analysis + GoT + Reflection**
+   - Personas provide perspectives → GoT explores connections → Reflection refines
+   - Combines breadth and depth
+
+3. **Self-Ask + ToT + Reflection**
+   - Self-Ask structures problem → ToT explores solutions → Reflection refines
+   - Good for structured exploration
+
+4. **Multi-Persona Debate + MCTS + Reflection**
+   - Debate explores positions → MCTS explores decisions → Reflection refines
+   - Perfect for strategic decisions
+
+5. **CoT + Reflection**
+   - Simple sequential reasoning → refinement
+   - Good for straightforward problems needing polish
+
+#### ⚠️ **Consider Carefully:**
+
+1. **Multiple Exploration Toolsets** (ToT + GoT + Beam Search)
+   - Can be redundant - choose one based on problem structure
+   - Use multiple only if you need different exploration strategies
+
+2. **Multiple Refinement Toolsets** (Reflection + Self-Refine)
+   - Usually redundant - choose one based on your needs
+   - Reflection: critique-based refinement
+   - Self-Refine: feedback-based refinement with thresholds
+
+3. **CoT + ToT Together**
+   - Can work but may be redundant
+   - Use CoT for sequential reasoning, ToT for parallel exploration
+   - Better: use CoT → ToT sequentially rather than simultaneously
+
+#### ❌ **Avoid:**
+
+1. **Conflicting Patterns**
+   - Don't combine toolsets that serve the same purpose without clear sequencing
+   - Example: Using both Reflection and Self-Refine simultaneously (use sequentially or choose one)
+
+2. **Over-Complex Workflows**
+   - More than 4-5 toolsets usually indicates over-engineering
+   - Simplify by removing redundant stages
+
+### Workflow Design Principles
+
+#### 1. **Start with Information Gathering**
+- Use Search for external information
+- Use Self-Ask for problem decomposition
+- Use Multi-Persona Analysis for diverse perspectives
+
+#### 2. **Use Exploration Toolsets for Complex Problems**
+- ToT: Multiple parallel approaches
+- GoT: Interconnected solutions
+- Beam Search: Top-K exploration
+- MCTS: Decision trees with uncertainty
+
+#### 3. **Always End with Refinement**
+- Reflection: Critique-based improvement
+- Self-Refine: Feedback-based improvement with thresholds
+- Choose based on your quality requirements
+
+#### 4. **Add Todo for Complex Multi-Step Tasks**
+- Track progress across workflow stages
+- Monitor completion of research, reasoning, and refinement tasks
+- Useful for long-running workflows
+
+### Common Patterns by Use Case
+
+#### **Research & Information Tasks**
+```
+Search → Self-Ask → Self-Refine → Todo
+```
+- Gather information → Decompose questions → Refine answers → Track progress
+
+#### **Creative Problem Solving**
+```
+Multi-Persona Analysis → GoT → Reflection
+```
+- Gather perspectives → Explore interconnected solutions → Refine
+
+#### **Strategic Decision Making**
+```
+Multi-Persona Debate → MCTS → Reflection
+```
+- Debate positions → Explore decision space → Refine decision
+
+#### **Code & Architecture Design**
+```
+Self-Ask → ToT → Reflection → Todo
+```
+- Decompose problem → Explore approaches → Refine design → Track tasks
+
+#### **Analysis & Planning**
+```
+Search → CoT → Reflection
+```
+- Gather information → Sequential reasoning → Refine analysis
+
+#### **Complex Multi-Step Tasks**
+```
+CoT → Todo → Reflection
+```
+- Plan steps → Track progress → Refine output
+
+### Tips for Effective Combinations
+
+1. **Keep Workflows Focused**
+   - Each toolset should have a clear role
+   - Avoid redundant toolsets serving the same purpose
+
+2. **Use Meta-Orchestrator for Complex Workflows**
+   - Track progress across stages
+   - Monitor transitions
+   - Link outputs between toolsets
+
+3. **Start Simple, Add Complexity as Needed**
+   - Begin with 2-3 toolsets
+   - Add more only if they add clear value
+   - Test combinations before production use
+
+4. **Consider Token Costs**
+   - More toolsets = more system prompt tokens
+   - Longer workflows = more API calls
+   - Balance capability with cost
+
+5. **Test Workflow Templates First**
+   - Use predefined templates as starting points
+   - Customize only if templates don't fit your needs
+   - Templates are optimized and tested
+
+6. **Monitor Workflow Progress**
+   - Use Meta-Orchestrator to track stages
+   - Read unified state to understand progress
+   - Create cross-toolset links for traceability
+
+---
+
+## Combination Examples
+
+> **Note:** These examples demonstrate different combination methods. For most use cases, start with `create_workflow_agent()` (Method 1) as shown in the Research Assistant and Creative Problem Solver examples. Use `create_combined_toolset()` (Method 2) for custom workflows, and `CombinedToolset` directly (Method 3) only for advanced use cases.
+
+### Research Assistant Workflow (Method 1: `create_workflow_agent()`)
+
+```python
+from pydantic_ai_toolsets import (
+    RESEARCH_ASSISTANT,
+    create_search_toolset,
+    create_self_ask_toolset,
+    create_self_refine_toolset,
+    create_todo_toolset,
+    SearchStorage,
+    SelfAskStorage,
+    SelfRefineStorage,
+    TodoStorage,
+    MetaOrchestratorStorage,
+    create_workflow_agent,
+)
+
+# Create storages
+storages = {
+    "search": SearchStorage(track_usage=True),
+    "self_ask": SelfAskStorage(track_usage=True),
+    "self_refine": SelfRefineStorage(track_usage=True),
+    "todo": TodoStorage(track_usage=True),
+}
+
+# Create toolsets with IDs for proper aliasing
+toolsets = [
+    create_search_toolset(storages["search"], id="search"),
+    create_self_ask_toolset(storages["self_ask"], id="self_ask"),
+    create_self_refine_toolset(storages["self_refine"], id="self_refine"),
+    create_todo_toolset(storages["todo"], id="todo"),
+]
+
+# Create orchestrator storage
+orchestrator_storage = MetaOrchestratorStorage(track_usage=True)
+
+# Create agent with workflow template
+agent = create_workflow_agent(
+    model="openai:gpt-4",
+    workflow_template=RESEARCH_ASSISTANT,
+    toolsets=toolsets,
+    storages=storages,
+    orchestrator_storage=orchestrator_storage,
+    additional_system_prompt="Always cite sources and provide URLs when available.",
+)
+
+# Run the agent
+result = await agent.run("Research the latest developments in quantum computing")
+
+# Access unified state
+unified_state = await agent.run("Read the unified state")
+print(unified_state.data)
+
+# Check workflow progress
+workflow = orchestrator_storage.get_active_workflow()
+print(f"Current stage: {workflow.current_stage + 1}/{len(RESEARCH_ASSISTANT.stages)}")
+```
+
+### Creative Problem Solver Workflow (Method 1: `create_workflow_agent()`)
+
+```python
+from pydantic_ai_toolsets import (
+    CREATIVE_PROBLEM_SOLVER,
+    create_persona_toolset,
+    create_got_toolset,
+    create_reflection_toolset,
+    PersonaStorage,
+    GoTStorage,
+    ReflectionStorage,
+    MetaOrchestratorStorage,
+    create_workflow_agent,
+)
+
+# Create storages
+storages = {
+    "persona": PersonaStorage(track_usage=True),
+    "got": GoTStorage(track_usage=True),
+    "reflection": ReflectionStorage(track_usage=True),
+}
+
+# Create toolsets
+toolsets = [
+    create_persona_toolset(storages["persona"], id="persona"),
+    create_got_toolset(storages["got"], id="got"),
+    create_reflection_toolset(storages["reflection"], id="reflection"),
+]
+
+# Create orchestrator and agent
+orchestrator_storage = MetaOrchestratorStorage()
+agent = create_workflow_agent(
+    model="openai:gpt-4",
+    workflow_template=CREATIVE_PROBLEM_SOLVER,
+    toolsets=toolsets,
+    storages=storages,
+    orchestrator_storage=orchestrator_storage,
+)
+
+# Solve a creative problem
+result = await agent.run("How can we reduce plastic waste in oceans? Explore multiple perspectives and synthesize solutions.")
+```
+
+### Manual Toolset Combination (Method 2: `create_combined_toolset()`)
+
+You can also combine toolsets manually without using workflow templates:
+
+```python
+from pydantic_ai_toolsets import (
+    create_cot_toolset,
+    create_tot_toolset,
+    CoTStorage,
+    ToTStorage,
+    create_combined_toolset,
+)
+from pydantic_ai import Agent
+
+# Create storages
+cot_storage = CoTStorage()
+tot_storage = ToTStorage()
+
+# Create toolsets
+cot_toolset = create_cot_toolset(cot_storage, id="cot")
+tot_toolset = create_tot_toolset(tot_storage, id="tot")
+
+# Define prefix map
+prefix_map = {
+    "cot": "cot_",
+    "tot": "tot_",
+}
+
+storages_map = {
+    "cot": cot_storage,
+    "tot": tot_storage,
+}
+
+# Combine toolsets
+combined_toolset, combined_prompt = create_combined_toolset(
+    toolsets=[cot_toolset, tot_toolset],
+    storages=storages_map,
+    prefix_map=prefix_map,
+    auto_prefix=True,
+)
+
+# Create agent with combined toolset
+agent = Agent(
+    "openai:gpt-4",
+    system_prompt=combined_prompt,
+    toolsets=[combined_toolset],
+)
+
+# Use the agent
+result = await agent.run("Solve this problem using both sequential and tree-based reasoning")
+```
+
+### Cross-Toolset Linking
+
+Create links between outputs from different toolsets:
+
+```python
+from pydantic_ai_toolsets.toolsets.meta_orchestrator.types import LinkToolsetOutputsItem, LinkType
+
+# After running the agent, create links between toolset outputs
+link_item = LinkToolsetOutputsItem(
+    source_toolset_id="search",
+    source_item_id="result_123",
+    target_toolset_id="self_ask",
+    target_item_id="question_456",
+    link_type=LinkType.REFERENCES,
+)
+
+# The agent can call link_toolset_outputs tool to create the link
+result = await agent.run(f"Link search result result_123 to question question_456")
+```
+
+---
+
+## Meta-Orchestrator
+
+The meta-orchestrator toolset provides workflow orchestration and multi-toolset coordination capabilities.
+
+### When to Use It
+
+Use the meta-orchestrator when you need to:
+- **Track multi-stage workflows** across multiple toolsets
+- **Monitor workflow progress** and stage transitions
+- **Link outputs** between different toolsets
+- **Access unified state** across all active toolsets
+- **Manage workflow templates** and transitions
+
+### Registering Toolsets
+
+Toolsets are automatically registered when using `create_workflow_agent()`, or you can register them manually:
+
+```python
+from pydantic_ai_toolsets import (
+    MetaOrchestratorStorage,
+    register_toolsets_with_orchestrator,
+)
+
+orchestrator_storage = MetaOrchestratorStorage()
+
+# Register toolsets with their storages
+register_toolsets_with_orchestrator(
+    orchestrator_storage=orchestrator_storage,
+    toolsets=[cot_toolset, tot_toolset],
+    storages={"cot": cot_storage, "tot": tot_storage},
+)
+```
+
+### Tracking Workflows
+
+The orchestrator tracks:
+- **Active workflows** and their current stage
+- **Toolset transitions** between stages
+- **Cross-toolset links** connecting outputs
+- **Workflow state** including completed stages
+
+```python
+# Get active workflow
+workflow = orchestrator_storage.get_active_workflow()
+if workflow:
+    print(f"Workflow: {workflow.template_name}")
+    print(f"Current stage: {workflow.current_stage + 1}/{len(workflow.active_toolsets)}")
+    print(f"Completed stages: {workflow.completed_stages}")
+
+# Read unified state
+from pydantic_ai_toolsets import create_meta_orchestrator_toolset
+from pydantic_ai import Agent
+
+orchestrator_toolset = create_meta_orchestrator_toolset(orchestrator_storage)
+read_agent = Agent("openai:gpt-4", toolsets=[orchestrator_toolset])
+state_result = await read_agent.run("Read the unified state")
+print(state_result.data)
+```
+
+### Creating Custom Workflows
+
+You can create custom workflow templates:
+
+```python
+from pydantic_ai_toolsets.toolsets.meta_orchestrator.types import WorkflowTemplate, Stage
+
+CUSTOM_WORKFLOW = WorkflowTemplate(
+    name="custom_workflow",
+    toolsets=["cot", "reflection"],
+    stages=[
+        Stage(
+            name="reason",
+            toolset_id="cot",
+            transition_condition="has_final_thought",
+            description="Reason through the problem step by step",
+        ),
+        Stage(
+            name="reflect",
+            toolset_id="reflection",
+            transition_condition="has_best_output",
+            description="Reflect on and refine the solution",
+        ),
+    ],
+    handoff_instructions={
+        "cot→reflection": "Use final thought as initial output for reflection",
+    },
+    description="Custom workflow for reasoning and reflection",
+)
+
+# Use the custom template
+agent = create_workflow_agent(
+    model="openai:gpt-4",
+    workflow_template=CUSTOM_WORKFLOW,
+    toolsets=[cot_toolset, reflection_toolset],
+    storages={"cot": cot_storage, "reflection": reflection_storage},
+    orchestrator_storage=orchestrator_storage,
+)
+```
+
+### Orchestrator Tools
+
+The meta-orchestrator provides these tools to agents:
+
+- **`start_workflow`**: Start a new workflow using a predefined template
+- **`suggest_toolset_transition`**: Suggest when to transition between toolsets
+- **`link_toolset_outputs`**: Create links between outputs from different toolsets
+- **`read_unified_state`**: Read the unified state across all active toolsets
+- **`get_workflow_status`**: Get the current status of an active workflow
+
+---
+
 ## Installation
 
 ```bash
@@ -572,3 +1505,190 @@ result = await agent.run("Solve this problem")
 print(storage.metrics.total_tokens())
 print(storage.metrics.total_requests())
 ```
+
+---
+
+## Running Evaluations
+
+The evaluation system allows you to test and compare toolsets on standardized test cases. 
+Evaluations are integrated with Logfire for monitoring and tracking.
+
+### Prerequisites
+
+Before running evaluations, ensure you have:
+
+1. **OpenRouter API Key**: Set `OPENROUTER_API_KEY` environment variable or pass `--api-key`
+2. **Logfire Token** (optional): Set `LOGFIRE_TOKEN` environment variable for monitoring
+3. **Dependencies**: Install evaluation dependencies if not already installed
+
+### Basic Usage
+
+Run evaluations from the command line:
+
+```bash
+# Run all evaluations (all categories)
+python -m pydantic_ai_toolsets.evals.run_evals
+
+# Run evaluations for a specific category
+python -m pydantic_ai_toolsets.evals.run_evals --category thinking
+
+# Run a single toolset
+python -m pydantic_ai_toolsets.evals.run_evals --toolset cot
+
+# Run multiple toolsets
+python -m pydantic_ai_toolsets.evals.run_evals --toolsets cot,tot,beam
+
+# List all available toolsets
+python -m pydantic_ai_toolsets.evals.run_evals --list-toolsets
+```
+
+### Running by Category
+
+Run all toolsets within a specific category:
+
+```bash
+# Thinking/Cognition toolsets (beam, cot, got, mcts, tot)
+python -m pydantic_ai_toolsets.evals.run_evals --category thinking
+
+# Reflection toolsets (self_refine, reflection, self_ask)
+python -m pydantic_ai_toolsets.evals.run_evals --category reflection
+
+# Multi-agent toolsets (multi_personas, persona_debate)
+python -m pydantic_ai_toolsets.evals.run_evals --category multi_agent
+
+# Unique toolsets (todo, search)
+python -m pydantic_ai_toolsets.evals.run_evals --category uniques
+
+# Combination workflows (research_assistant, creative_problem_solver, etc.)
+python -m pydantic_ai_toolsets.evals.run_evals --category combinations
+```
+
+### Running Individual Toolsets
+
+Run a single toolset evaluation:
+
+```bash
+# Chain of Thought
+python -m pydantic_ai_toolsets.evals.run_evals --toolset cot
+
+# Tree of Thought
+python -m pydantic_ai_toolsets.evals.run_evals --toolset tot
+
+# Multi-Persona Analysis
+python -m pydantic_ai_toolsets.evals.run_evals --toolset multi_personas
+
+# Self-Refine
+python -m pydantic_ai_toolsets.evals.run_evals --toolset self_refine
+
+# Research Assistant workflow
+python -m pydantic_ai_toolsets.evals.run_evals --toolset research_assistant
+```
+
+### Running Multiple Toolsets
+
+Run multiple toolsets in a single evaluation run. Toolsets can be from the same or different categories:
+
+```bash
+# Multiple toolsets from same category
+python -m pydantic_ai_toolsets.evals.run_evals --toolsets cot,tot,beam
+
+# Toolsets from different categories
+python -m pydantic_ai_toolsets.evals.run_evals --toolsets cot,multi_personas,self_refine
+
+# Mix of individual toolsets and combinations
+python -m pydantic_ai_toolsets.evals.run_evals --toolsets cot,research_assistant,reflection
+```
+
+### Available Toolsets
+
+List all available toolsets organized by category:
+
+```bash
+python -m pydantic_ai_toolsets.evals.run_evals --list-toolsets
+```
+
+**Available toolsets by category:**
+
+- **uniques**: `todo`, `search`
+- **thinking**: `beam`, `cot`, `got`, `mcts`, `tot`
+- **multi_agent**: `multi_personas`, `persona_debate`
+- **reflection**: `self_refine`, `reflection`, `self_ask`
+- **combinations**: `research_assistant`, `creative_problem_solver`, `strategic_decision_maker`, `code_architect`
+
+### Execution Modes
+
+Control how evaluations run:
+
+```bash
+# Sequential execution (default) - runs one toolset at a time
+python -m pydantic_ai_toolsets.evals.run_evals --toolset cot
+
+# Parallel execution - runs multiple toolsets simultaneously
+python -m pydantic_ai_toolsets.evals.run_evals --toolsets cot,tot,beam --parallel
+```
+
+### Logfire Integration
+
+Evaluations are automatically integrated with Logfire for monitoring:
+
+```bash
+# Logfire is enabled by default if LOGFIRE_TOKEN is set
+export LOGFIRE_TOKEN=your_token_here
+python -m pydantic_ai_toolsets.evals.run_evals --category thinking
+
+# Disable Logfire if needed
+python -m pydantic_ai_toolsets.evals.run_evals --category thinking --no-logfire
+```
+
+When Logfire is enabled:
+- All evaluation runs appear in your Logfire dashboard
+- You can track performance metrics, token usage, and execution times
+- Compare results across different toolsets and runs
+- Monitor evaluation progress in real-time
+
+### Output Options
+
+Control where and how results are saved:
+
+```bash
+# Save results to custom directory (default: eval_results/)
+python -m pydantic_ai_toolsets.evals.run_evals --category thinking --output-dir ./my_results
+
+# Export as JSON (default)
+python -m pydantic_ai_toolsets.evals.run_evals --category thinking --format json
+
+# Export as CSV summary
+python -m pydantic_ai_toolsets.evals.run_evals --category thinking --format csv
+```
+
+### Complete Example
+
+Run a comprehensive evaluation comparing multiple reasoning toolsets:
+
+```bash
+# Set API key
+export OPENROUTER_API_KEY=your_key_here
+
+# Set Logfire token for monitoring (optional)
+export LOGFIRE_TOKEN=your_token_here
+
+# Run evaluation comparing CoT, ToT, and Beam Search
+python -m pydantic_ai_toolsets.evals.run_evals \
+  --toolsets cot,tot,beam \
+  --output-dir ./eval_results/reasoning_comparison \
+  --format json
+
+# Results will be saved to ./eval_results/reasoning_comparison/results.json
+# And visible in Logfire dashboard if token is set
+```
+
+### Evaluation Results
+
+Evaluation results include:
+
+- **Case Results**: Pass/fail status for each test case
+- **Summary Statistics**: Total cases, success rate, errors
+- **Performance Metrics**: Average execution time, total tokens used
+- **Toolset Comparison**: Side-by-side comparison when running multiple toolsets
+
+Results are organized by category and toolset, making it easy to compare performance across different approaches.

@@ -8,6 +8,7 @@ from pydantic_evals import Case, Dataset
 from pydantic_ai_toolsets.evals.base import AgentRunner
 from pydantic_ai_toolsets.evals.config import EvaluationConfig
 from pydantic_ai_toolsets.evals.datasets.multi_agent_cases import MULTI_AGENT_CASES
+from pydantic_ai_toolsets.evals.evaluators import create_evaluators
 
 try:
     from pydantic_ai_toolsets.toolsets.multi_persona_debate import (
@@ -80,7 +81,7 @@ def create_persona_debate_dataset(config: EvaluationConfig) -> tuple[Dataset, Ca
     dataset = Dataset(
         name="persona_debate_toolset_evaluation",
         cases=pydantic_cases,
-        evaluators=[],
+        evaluators=create_evaluators(config),
     )
 
     return dataset, persona_debate_task

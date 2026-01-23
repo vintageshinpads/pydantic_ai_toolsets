@@ -53,6 +53,23 @@ class MCTSStorageProtocol(Protocol):
         """
         ...
 
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+        
+        Args:
+            item_id: ID of the item (node_id)
+            link_id: ID of the link
+        """
+        ...
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+        
+        Args:
+            link_id: ID of the link
+        """
+        ...
+
 
 @dataclass
 class MCTSStorage:
@@ -81,6 +98,8 @@ class MCTSStorage:
     _nodes: dict[str, MCTSNode] = field(default_factory=dict)
     _metrics: UsageMetrics | None = field(default=None)
     _iteration_count: int = field(default=0)
+    _links: dict[str, list[str]] = field(default_factory=dict)  # item_id -> list of link IDs
+    _linked_from: list[str] = field(default_factory=list)  # list of link IDs where this storage is target
 
     def __init__(self, *, track_usage: bool = False) -> None:
         """Initialize storage with optional metrics tracking.
@@ -91,6 +110,8 @@ class MCTSStorage:
         self._nodes = {}
         self._metrics = None
         self._iteration_count = 0
+        self._links = {}
+        self._linked_from = []
         if track_usage:
             import os
 
@@ -213,5 +234,73 @@ class MCTSStorage:
         """Clear all nodes and reset metrics."""
         self._nodes.clear()
         self._iteration_count = 0
+        self._links.clear()
+        self._linked_from.clear()
         if self._metrics:
             self._metrics.clear()
+
+    @property
+    def links(self) -> dict[str, list[str]]:
+        """Get outgoing links dictionary (item_id -> list of link IDs)."""
+        return self._links
+
+    @property
+    def linked_from(self) -> list[str]:
+        """Get incoming links list (link IDs where this storage is target)."""
+        return self._linked_from
+
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+
+        Args:
+            item_id: ID of the item (node_id)
+            link_id: ID of the link
+        """
+        if item_id not in self._links:
+            self._links[item_id] = []
+        if link_id not in self._links[item_id]:
+            self._links[item_id].append(link_id)
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+
+        Args:
+            link_id: ID of the link
+        """
+        if link_id not in self._linked_from:
+            self._linked_from.append(link_id)
+
+    def get_state_summary(self) -> str:
+        """Get a human-readable summary of the storage state.
+
+        Returns:
+            Formatted string summary of nodes and iterations.
+        """
+        stats = self.get_statistics()
+        lines: list[str] = []
+        lines.append(f"MCTS: {stats['total_nodes']} nodes, {stats['total_iterations']} iterations")
+        if stats.get("best_node_id"):
+            lines.append(f"  - Best node: {stats['best_node_id']}")
+        if stats.get("max_depth", 0) > 0:
+            lines.append(f"  - Max depth: {stats['max_depth']}")
+        if self._nodes:
+            root_node = self._nodes.get("root")
+            if root_node:
+                lines.append(f"  Root node visits: {root_node.visits}, wins: {root_node.wins}")
+        return "\n".join(lines)
+
+    def get_outputs_for_linking(self) -> list[dict[str, str]]:
+        """Get list of linkable items with their IDs and descriptions.
+
+        Returns:
+            List of dictionaries with 'id' and 'description' keys for nodes.
+        """
+        linkable_items: list[dict[str, str]] = []
+        for node_id, node in self._nodes.items():
+            description = f"Node {node_id}: visits={node.visits}, wins={node.wins}"
+            if node.action:
+                description += f", action={node.action[:50]}..." if len(node.action) > 50 else f", action={node.action}"
+            if node.is_terminal:
+                description += " [TERMINAL]"
+            linkable_items.append({"id": node_id, "description": description})
+        return linkable_items

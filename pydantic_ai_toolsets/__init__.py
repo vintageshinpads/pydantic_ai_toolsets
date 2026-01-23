@@ -56,6 +56,22 @@ try:
 except ImportError:
     pass  # firecrawl not installed
 
+# Meta-Orchestrator and Workflow Templates
+from pydantic_ai_toolsets.toolsets.meta_orchestrator import (
+    CODE_ARCHITECT,
+    CREATIVE_PROBLEM_SOLVER,
+    MetaOrchestratorStorage,
+    RESEARCH_ASSISTANT,
+    STRATEGIC_DECISION_MAKER,
+    WorkflowTemplate,
+    create_combined_toolset,
+    create_meta_orchestrator_toolset,
+    create_workflow_agent,
+    get_template,
+    list_templates,
+    register_toolsets_with_orchestrator,
+)
+
 __all__ = [
     "ADD_PERSONA_RESPONSE_DESCRIPTION",
     "AGGREGATE_NODES_DESCRIPTION",
@@ -254,4 +270,17 @@ __all__ = [
     "get_self_refine_system_prompt",
     "get_todo_system_prompt",
     "get_tot_system_prompt",
+    # Meta-Orchestrator
+    "CODE_ARCHITECT",
+    "CREATIVE_PROBLEM_SOLVER",
+    "MetaOrchestratorStorage",
+    "RESEARCH_ASSISTANT",
+    "STRATEGIC_DECISION_MAKER",
+    "WorkflowTemplate",
+    "create_combined_toolset",
+    "create_meta_orchestrator_toolset",
+    "create_workflow_agent",
+    "get_template",
+    "list_templates",
+    "register_toolsets_with_orchestrator",
 ]

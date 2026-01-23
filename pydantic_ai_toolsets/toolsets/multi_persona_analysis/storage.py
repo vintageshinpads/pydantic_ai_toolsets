@@ -91,6 +91,23 @@ class PersonaStorageProtocol(Protocol):
         """
         ...
 
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+        
+        Args:
+            item_id: ID of the item (persona_id, response_id, or session_id)
+            link_id: ID of the link
+        """
+        ...
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+        
+        Args:
+            link_id: ID of the link
+        """
+        ...
+
 
 @dataclass
 class PersonaStorage:
@@ -122,6 +139,8 @@ class PersonaStorage:
     _personas: dict[str, Persona] = field(default_factory=lambda: {})
     _responses: dict[str, PersonaResponse] = field(default_factory=lambda: {})
     _metrics: UsageMetrics | None = field(default=None)
+    _links: dict[str, list[str]] = field(default_factory=dict)  # item_id -> list of link IDs
+    _linked_from: list[str] = field(default_factory=list)  # list of link IDs where this storage is target
 
     def __init__(self, *, track_usage: bool = False) -> None:
         """Initialize storage with optional metrics tracking.
@@ -133,6 +152,8 @@ class PersonaStorage:
         self._personas = {}
         self._responses = {}
         self._metrics = None
+        self._links = {}
+        self._linked_from = []
         if track_usage:
             import os
 
@@ -256,6 +277,77 @@ class PersonaStorage:
         self._session = None
         self._personas.clear()
         self._responses.clear()
+        self._links.clear()
+        self._linked_from.clear()
         if self._metrics:
             self._metrics.clear()
+
+    @property
+    def links(self) -> dict[str, list[str]]:
+        """Get outgoing links dictionary (item_id -> list of link IDs)."""
+        return self._links
+
+    @property
+    def linked_from(self) -> list[str]:
+        """Get incoming links list (link IDs where this storage is target)."""
+        return self._linked_from
+
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+
+        Args:
+            item_id: ID of the item (persona_id, response_id, or session_id)
+            link_id: ID of the link
+        """
+        if item_id not in self._links:
+            self._links[item_id] = []
+        if link_id not in self._links[item_id]:
+            self._links[item_id].append(link_id)
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+
+        Args:
+            link_id: ID of the link
+        """
+        if link_id not in self._linked_from:
+            self._linked_from.append(link_id)
+
+    def get_state_summary(self) -> str:
+        """Get a human-readable summary of the storage state.
+
+        Returns:
+            Formatted string summary of personas, responses, and session.
+        """
+        stats = self.get_statistics()
+        lines: list[str] = []
+        lines.append(f"Multi-Persona Analysis: {stats['total_personas']} personas, {stats['total_responses']} responses")
+        if self._session:
+            lines.append(f"  - Session: {self._session.status}, round {stats['current_round']}/{stats['max_rounds']}")
+        if self._personas:
+            lines.append(f"  Personas: {', '.join(p.name for p in list(self._personas.values())[:3])}")
+            if len(self._personas) > 3:
+                lines.append(f"    ... and {len(self._personas) - 3} more")
+        return "\n".join(lines)
+
+    def get_outputs_for_linking(self) -> list[dict[str, str]]:
+        """Get list of linkable items with their IDs and descriptions.
+
+        Returns:
+            List of dictionaries with 'id' and 'description' keys for personas, responses, and session.
+        """
+        linkable_items: list[dict[str, str]] = []
+        # Add session
+        if self._session:
+            description = f"Session {self._session.session_id}: {self._session.problem[:100]}..." if len(self._session.problem) > 100 else f"Session {self._session.session_id}: {self._session.problem}"
+            linkable_items.append({"id": self._session.session_id, "description": description})
+        # Add personas
+        for persona_id, persona in self._personas.items():
+            description = f"Persona {persona.name} ({persona.persona_type}): {persona.description[:100]}..." if len(persona.description) > 100 else f"Persona {persona.name} ({persona.persona_type}): {persona.description}"
+            linkable_items.append({"id": persona_id, "description": description})
+        # Add responses
+        for response_id, response in self._responses.items():
+            description = f"Response from {response.persona_id} (round {response.round_number}): {response.content[:100]}..." if len(response.content) > 100 else f"Response from {response.persona_id} (round {response.round_number}): {response.content}"
+            linkable_items.append({"id": response_id, "description": description})
+        return linkable_items
 

@@ -1,6 +1,6 @@
 """Shared utilities for pydantic-ai toolsets."""
 
-from _shared.metrics import (
+from .metrics import (
     ToolInvocation,
     UsageMetrics,
     create_tracking_wrapper,

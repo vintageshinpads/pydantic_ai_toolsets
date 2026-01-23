@@ -28,6 +28,438 @@ from pydantic_ai_toolsets.evals.categories.thinking_cognition.compare_thinking i
 )
 from pydantic_ai_toolsets.evals.categories.uniques.search_eval import evaluate_search_toolset
 from pydantic_ai_toolsets.evals.categories.uniques.todo_eval import evaluate_todo_toolset
+from pydantic_ai_toolsets.evals.categories.combinations.compare_combinations import (
+    compare_combinations,
+)
+
+# Import individual evaluation functions for toolset-level runs
+from pydantic_ai_toolsets.evals.categories.thinking_cognition.beam_eval import evaluate_beam_toolset
+from pydantic_ai_toolsets.evals.categories.thinking_cognition.cot_eval import evaluate_cot_toolset
+from pydantic_ai_toolsets.evals.categories.thinking_cognition.got_eval import evaluate_got_toolset
+from pydantic_ai_toolsets.evals.categories.thinking_cognition.mcts_eval import evaluate_mcts_toolset
+from pydantic_ai_toolsets.evals.categories.thinking_cognition.tot_eval import evaluate_tot_toolset
+from pydantic_ai_toolsets.evals.categories.multi_agent.multi_personas_eval import evaluate_multi_personas_toolset
+from pydantic_ai_toolsets.evals.categories.multi_agent.persona_debate_eval import evaluate_persona_debate_toolset
+from pydantic_ai_toolsets.evals.categories.reflection.reflection_eval import evaluate_reflection_toolset
+from pydantic_ai_toolsets.evals.categories.reflection.self_ask_eval import evaluate_self_ask_toolset
+from pydantic_ai_toolsets.evals.categories.reflection.self_refine_eval import evaluate_self_refine_toolset
+from pydantic_ai_toolsets.evals.categories.combinations.research_assistant_eval import evaluate_research_assistant_workflow
+from pydantic_ai_toolsets.evals.categories.combinations.creative_problem_solver_eval import evaluate_creative_problem_solver_workflow
+from pydantic_ai_toolsets.evals.categories.combinations.strategic_decision_maker_eval import evaluate_strategic_decision_maker_workflow
+from pydantic_ai_toolsets.evals.categories.combinations.code_architect_eval import evaluate_code_architect_workflow
+
+
+# Registry of all available toolsets
+TOOLSET_REGISTRY: dict[str, dict[str, Any]] = {
+    # Uniques category
+    "todo": {
+        "category": "uniques",
+        "eval_func": evaluate_todo_toolset,
+        "display_name": "Todo",
+    },
+    "search": {
+        "category": "uniques",
+        "eval_func": evaluate_search_toolset,
+        "display_name": "Search",
+    },
+    # Thinking/Cognition category
+    "beam": {
+        "category": "thinking",
+        "eval_func": evaluate_beam_toolset,
+        "display_name": "Beam Search Reasoning",
+    },
+    "cot": {
+        "category": "thinking",
+        "eval_func": evaluate_cot_toolset,
+        "display_name": "Chain of Thought",
+    },
+    "got": {
+        "category": "thinking",
+        "eval_func": evaluate_got_toolset,
+        "display_name": "Graph of Thought",
+    },
+    "mcts": {
+        "category": "thinking",
+        "eval_func": evaluate_mcts_toolset,
+        "display_name": "Monte Carlo Tree Search",
+    },
+    "tot": {
+        "category": "thinking",
+        "eval_func": evaluate_tot_toolset,
+        "display_name": "Tree of Thought",
+    },
+    # Multi-agent category
+    "multi_personas": {
+        "category": "multi_agent",
+        "eval_func": evaluate_multi_personas_toolset,
+        "display_name": "Multi Personas",
+    },
+    "persona_debate": {
+        "category": "multi_agent",
+        "eval_func": evaluate_persona_debate_toolset,
+        "display_name": "Persona Debate",
+    },
+    # Reflection category
+    "self_refine": {
+        "category": "reflection",
+        "eval_func": evaluate_self_refine_toolset,
+        "display_name": "Self Refine",
+    },
+    "reflection": {
+        "category": "reflection",
+        "eval_func": evaluate_reflection_toolset,
+        "display_name": "Reflection",
+    },
+    "self_ask": {
+        "category": "reflection",
+        "eval_func": evaluate_self_ask_toolset,
+        "display_name": "Self Ask",
+    },
+    # Combinations category
+    "research_assistant": {
+        "category": "combinations",
+        "eval_func": evaluate_research_assistant_workflow,
+        "display_name": "Research Assistant",
+    },
+    "creative_problem_solver": {
+        "category": "combinations",
+        "eval_func": evaluate_creative_problem_solver_workflow,
+        "display_name": "Creative Problem Solver",
+    },
+    "strategic_decision_maker": {
+        "category": "combinations",
+        "eval_func": evaluate_strategic_decision_maker_workflow,
+        "display_name": "Strategic Decision Maker",
+    },
+    "code_architect": {
+        "category": "combinations",
+        "eval_func": evaluate_code_architect_workflow,
+        "display_name": "Code Architect",
+    },
+}
+
+
+def get_available_toolsets() -> list[str]:
+    """Get list of all available toolset names."""
+    return list(TOOLSET_REGISTRY.keys())
+
+
+def get_toolsets_by_category(category: str) -> list[str]:
+    """Get list of toolset names for a given category."""
+    return [
+        name for name, info in TOOLSET_REGISTRY.items()
+        if info["category"] == category
+    ]
+
+
+def extract_case_passed_status(case_result: Any) -> bool:
+    """Extract passed status from a case result.
+    
+    Handles different structures from pydantic-evals EvaluationReport:
+    - ReportCase objects (successful cases) with evaluators have a 'passed' attribute
+    - ReportCaseFailure objects (failed cases) have 'error_message' attribute
+    - Case results may have 'evaluator_results' dict
+    - Case results may have 'error' or 'exception' attributes
+    
+    Args:
+        case_result: A case result from pydantic-evals EvaluationReport.
+    
+    Returns:
+        True if case passed, False otherwise.
+    """
+    # Check if this is a failure case (ReportCaseFailure)
+    if hasattr(case_result, "error_message") and case_result.error_message:
+        return False
+    if hasattr(case_result, "error_stacktrace") and case_result.error_stacktrace:
+        return False
+    
+    # Check for explicit passed attribute
+    if hasattr(case_result, "passed"):
+        return bool(case_result.passed)
+    
+    # Check for error/exception (if present, case failed)
+    if hasattr(case_result, "error") and case_result.error:
+        return False
+    if hasattr(case_result, "exception") and case_result.exception:
+        return False
+    
+    # Check evaluator results - case passes if all evaluators pass
+    if hasattr(case_result, "evaluator_results") and case_result.evaluator_results:
+        evaluator_results = case_result.evaluator_results
+        if isinstance(evaluator_results, dict):
+            # Check all evaluator results
+            for eval_name, eval_result in evaluator_results.items():
+                # Evaluator results can be bool, EvaluationReason, or dict
+                if isinstance(eval_result, bool):
+                    if not eval_result:
+                        return False
+                elif hasattr(eval_result, "value"):
+                    # EvaluationReason has a value attribute
+                    if not bool(eval_result.value):
+                        return False
+                elif isinstance(eval_result, dict):
+                    # Some evaluators return dicts
+                    if "value" in eval_result and not bool(eval_result["value"]):
+                        return False
+            # All evaluators passed
+            return True
+    
+    # Check assertions - if any assertion is False, case fails
+    if hasattr(case_result, "assertions") and case_result.assertions:
+        assertions = case_result.assertions
+        if isinstance(assertions, dict):
+            for assertion_name, assertion_result in assertions.items():
+                if hasattr(assertion_result, "value"):
+                    if not bool(assertion_result.value):
+                        return False
+                elif isinstance(assertion_result, bool):
+                    if not assertion_result:
+                        return False
+    
+    # If no evaluators and no error, assume passed (for backward compatibility)
+    # This handles cases where evaluators weren't configured
+    return True
+
+
+async def run_single_toolset(
+    toolset_name: str,
+    config: EvaluationConfig,
+) -> dict[str, Any]:
+    """Run evaluation for a single toolset.
+    
+    Args:
+        toolset_name: Name of the toolset to evaluate.
+        config: Evaluation configuration.
+    
+    Returns:
+        Dictionary with toolset results.
+    """
+    if toolset_name not in TOOLSET_REGISTRY:
+        raise ValueError(
+            f"Unknown toolset: {toolset_name}. "
+            f"Available toolsets: {', '.join(get_available_toolsets())}"
+        )
+    
+    toolset_info = TOOLSET_REGISTRY[toolset_name]
+    eval_func = toolset_info["eval_func"]
+    display_name = toolset_info["display_name"]
+    category = toolset_info["category"]
+    
+    print(f"Running evaluation for {display_name} ({toolset_name})...")
+    
+    try:
+        report = await eval_func(config)
+        
+        # Extract case results from report
+        # pydantic-evals EvaluationReport has both 'cases' (successful) and 'failures' (failed) attributes
+        case_results = []
+        
+        # Get successful cases
+        if hasattr(report, "cases"):
+            successful_cases = report.cases
+            if successful_cases:
+                if isinstance(successful_cases, (list, tuple)):
+                    case_results.extend(successful_cases)
+                else:
+                    try:
+                        case_results.extend(list(successful_cases))
+                    except (TypeError, AttributeError):
+                        pass
+        
+        # Get failed cases (these are ReportCaseFailure objects, but we still count them)
+        if hasattr(report, "failures"):
+            failed_cases = report.failures
+            if failed_cases:
+                if isinstance(failed_cases, (list, tuple)):
+                    case_results.extend(failed_cases)
+                else:
+                    try:
+                        case_results.extend(list(failed_cases))
+                    except (TypeError, AttributeError):
+                        pass
+        
+        num_cases = len(case_results) if case_results else 0
+        passed = sum(1 for r in case_results if extract_case_passed_status(r)) if case_results else 0
+        failed = num_cases - passed
+        
+        # Extract summary stats if available
+        avg_time = 0.0
+        total_tokens = 0
+        if hasattr(report, "summary_stats") and report.summary_stats:
+            stats = report.summary_stats
+            avg_time = stats.get("avg_duration_ms", 0) / 1000.0
+            total_tokens = stats.get("total_tokens", 0)
+        
+        print(f"  ✓ {display_name}: {num_cases} cases")
+        print(f"    Passed: {passed}")
+        print(f"    Failed: {failed}")
+        
+        return {
+            "summary": {
+                "total": num_cases,
+                "errors": failed,
+                "success_rate": (num_cases - failed) / num_cases if num_cases > 0 else 0.0,
+            },
+            "by_toolset": {
+                toolset_name: {
+                    "num_cases": num_cases,
+                    "passed": passed,
+                    "failed": failed,
+                    "avg_execution_time": avg_time,
+                    "total_tokens": total_tokens,
+                    "errors": failed,
+                    "report": report,
+                }
+            },
+        }
+    except Exception as e:
+        import traceback
+        print(f"  ✗ {display_name}: {e}")
+        traceback.print_exc()
+        return {
+            "summary": {
+                "total": 0,
+                "errors": 1,
+                "success_rate": 0.0,
+            },
+            "by_toolset": {
+                toolset_name: {
+                    "error": str(e),
+                    "num_cases": 0,
+                    "errors": 1,
+                }
+            },
+        }
+
+
+async def run_multiple_toolsets(
+    toolset_names: list[str],
+    config: EvaluationConfig,
+    sequential: bool = True,
+) -> dict[str, Any]:
+    """Run evaluations for multiple toolsets.
+    
+    Args:
+        toolset_names: List of toolset names to evaluate.
+        config: Evaluation configuration.
+        sequential: If True, run toolsets one by one. If False, run in parallel.
+    
+    Returns:
+        Dictionary with results organized by category.
+    """
+    # Validate all toolset names
+    invalid_toolsets = [name for name in toolset_names if name not in TOOLSET_REGISTRY]
+    if invalid_toolsets:
+        raise ValueError(
+            f"Unknown toolsets: {', '.join(invalid_toolsets)}. "
+            f"Available toolsets: {', '.join(get_available_toolsets())}"
+        )
+    
+    # Group toolsets by category
+    toolsets_by_category: dict[str, list[str]] = {}
+    for toolset_name in toolset_names:
+        category = TOOLSET_REGISTRY[toolset_name]["category"]
+        if category not in toolsets_by_category:
+            toolsets_by_category[category] = []
+        toolsets_by_category[category].append(toolset_name)
+    
+    print(f"Running evaluations for {len(toolset_names)} toolset(s)...")
+    if sequential:
+        print("Running toolsets sequentially (one by one)...\n")
+    else:
+        print("Running toolsets in parallel...\n")
+    
+    results = {}
+    
+    if sequential:
+        toolset_idx = 0
+        for category, category_toolsets in toolsets_by_category.items():
+            print("=" * 60)
+            print(f"CATEGORY: {category.upper()}")
+            print("=" * 60)
+            
+            for toolset_name in category_toolsets:
+                toolset_idx += 1
+                toolset_info = TOOLSET_REGISTRY[toolset_name]
+                display_name = toolset_info["display_name"]
+                
+                print("-" * 60)
+                print(f"TOOLSET {toolset_idx}/{len(toolset_names)}: {display_name.upper()} ({toolset_name})")
+                print("-" * 60)
+                
+                toolset_result = await run_single_toolset(toolset_name, config)
+                
+                # Merge results by category
+                if category not in results:
+                    results[category] = {
+                        "summary": {"total": 0, "errors": 0},
+                        "by_toolset": {},
+                    }
+                
+                # Merge toolset results
+                toolset_data = toolset_result["by_toolset"][toolset_name]
+                results[category]["by_toolset"][toolset_name] = toolset_data
+                
+                # Update category summary
+                results[category]["summary"]["total"] += toolset_result["summary"]["total"]
+                results[category]["summary"]["errors"] += toolset_result["summary"]["errors"]
+                
+                print("\n")
+        
+        # Calculate success rates for all categories
+        for category in results:
+            total = results[category]["summary"]["total"]
+            errors = results[category]["summary"]["errors"]
+            results[category]["summary"]["success_rate"] = (
+                (total - errors) / total if total > 0 else 0.0
+            )
+    else:
+        # Run in parallel
+        import asyncio
+        tasks = [
+            asyncio.create_task(run_single_toolset(name, config))
+            for name in toolset_names
+        ]
+        
+        toolset_results = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        # Organize results by category
+        for toolset_name, toolset_result in zip(toolset_names, toolset_results):
+            if isinstance(toolset_result, Exception):
+                category = TOOLSET_REGISTRY[toolset_name]["category"]
+                if category not in results:
+                    results[category] = {
+                        "summary": {"total": 0, "errors": 0},
+                        "by_toolset": {},
+                    }
+                results[category]["by_toolset"][toolset_name] = {
+                    "error": str(toolset_result),
+                    "num_cases": 0,
+                    "errors": 1,
+                }
+                results[category]["summary"]["errors"] += 1
+            else:
+                category = TOOLSET_REGISTRY[toolset_name]["category"]
+                if category not in results:
+                    results[category] = {
+                        "summary": {"total": 0, "errors": 0},
+                        "by_toolset": {},
+                    }
+                
+                toolset_data = toolset_result["by_toolset"][toolset_name]
+                results[category]["by_toolset"][toolset_name] = toolset_data
+                results[category]["summary"]["total"] += toolset_result["summary"]["total"]
+                results[category]["summary"]["errors"] += toolset_result["summary"]["errors"]
+        
+        # Calculate success rates
+        for category in results:
+            total = results[category]["summary"]["total"]
+            errors = results[category]["summary"]["errors"]
+            results[category]["summary"]["success_rate"] = (
+                (total - errors) / total if total > 0 else 0.0
+            )
+    
+    return results
 
 
 async def run_uniques(config: EvaluationConfig, sequential: bool = True) -> dict[str, Any]:
@@ -68,7 +500,7 @@ async def run_uniques(config: EvaluationConfig, sequential: bool = True) -> dict
                 case_results = getattr(todo_report, "case_results", [])
             
             num_cases = len(case_results) if case_results else 0
-            passed = sum(1 for r in case_results if getattr(r, "passed", False)) if case_results else 0
+            passed = sum(1 for r in case_results if extract_case_passed_status(r)) if case_results else 0
             failed = num_cases - passed
             
             print(f"  ✓ Todo: {num_cases} cases")
@@ -109,7 +541,7 @@ async def run_uniques(config: EvaluationConfig, sequential: bool = True) -> dict
                 case_results = getattr(search_report, "case_results", [])
             
             num_cases = len(case_results) if case_results else 0
-            passed = sum(1 for r in case_results if getattr(r, "passed", False)) if case_results else 0
+            passed = sum(1 for r in case_results if extract_case_passed_status(r)) if case_results else 0
             failed = num_cases - passed
             
             print(f"  ✓ Search: {num_cases} cases")
@@ -145,7 +577,7 @@ async def run_uniques(config: EvaluationConfig, sequential: bool = True) -> dict
                 case_results = getattr(todo_report, "case_results", [])
             
             num_cases = len(case_results) if case_results else 0
-            passed = sum(1 for r in case_results if getattr(r, "passed", False)) if case_results else 0
+            passed = sum(1 for r in case_results if extract_case_passed_status(r)) if case_results else 0
             failed = num_cases - passed
             
             print(f"  ✓ Todo: {num_cases} cases")
@@ -172,7 +604,7 @@ async def run_uniques(config: EvaluationConfig, sequential: bool = True) -> dict
                 case_results = getattr(search_report, "case_results", [])
             
             num_cases = len(case_results) if case_results else 0
-            passed = sum(1 for r in case_results if getattr(r, "passed", False)) if case_results else 0
+            passed = sum(1 for r in case_results if extract_case_passed_status(r)) if case_results else 0
             failed = num_cases - passed
             
             print(f"  ✓ Search: {num_cases} cases")
@@ -212,6 +644,12 @@ async def run_reflection(config: EvaluationConfig) -> dict[str, Any]:
     return await compare_reflection_toolsets(config)
 
 
+async def run_combinations(config: EvaluationConfig) -> dict[str, Any]:
+    """Run evaluations for combination workflows."""
+    print("Running evaluations for combination workflows...")
+    return await compare_combinations(config)
+
+
 async def run_all(config: EvaluationConfig, sequential: bool = True) -> dict[str, Any]:
     """Run all evaluations.
     
@@ -233,27 +671,33 @@ async def run_all(config: EvaluationConfig, sequential: bool = True) -> dict[str
     if sequential:
         # Run one by one with clear separation
         print("=" * 60)
-        print("CATEGORY 1/4: UNIQUES")
+        print("CATEGORY 1/5: UNIQUES")
         print("=" * 60)
         results["uniques"] = await run_uniques(config)
         print("\n")
 
         print("=" * 60)
-        print("CATEGORY 2/4: THINKING/COGNITION")
+        print("CATEGORY 2/5: THINKING/COGNITION")
         print("=" * 60)
         results["thinking"] = await run_thinking(config)
         print("\n")
 
         print("=" * 60)
-        print("CATEGORY 3/4: MULTI-AGENT")
+        print("CATEGORY 3/5: MULTI-AGENT")
         print("=" * 60)
         results["multi_agent"] = await run_multi_agent(config)
         print("\n")
 
         print("=" * 60)
-        print("CATEGORY 4/4: REFLECTION")
+        print("CATEGORY 4/5: REFLECTION")
         print("=" * 60)
         results["reflection"] = await run_reflection(config)
+        print("\n")
+
+        print("=" * 60)
+        print("CATEGORY 5/5: COMBINATIONS")
+        print("=" * 60)
+        results["combinations"] = await run_combinations(config)
     else:
         # Run in parallel (original behavior)
         import asyncio
@@ -261,11 +705,13 @@ async def run_all(config: EvaluationConfig, sequential: bool = True) -> dict[str
         thinking_task = asyncio.create_task(run_thinking(config))
         multi_agent_task = asyncio.create_task(run_multi_agent(config))
         reflection_task = asyncio.create_task(run_reflection(config))
+        combinations_task = asyncio.create_task(run_combinations(config))
         
         results["uniques"] = await uniques_task
         results["thinking"] = await thinking_task
         results["multi_agent"] = await multi_agent_task
         results["reflection"] = await reflection_task
+        results["combinations"] = await combinations_task
 
     return results
 
@@ -345,7 +791,7 @@ def print_summary(results: dict[str, Any]):
                     
                     # Use direct values if available, otherwise extract from report
                     num_cases = toolset_data.get("num_cases", len(case_results) if case_results else 0)
-                    passed = toolset_data.get("passed", sum(1 for r in case_results if getattr(r, "passed", False)) if case_results else 0)
+                    passed = toolset_data.get("passed", sum(1 for r in case_results if extract_case_passed_status(r)) if case_results else 0)
                     failed = toolset_data.get("failed", num_cases - passed)
                     
                     print(f"      Cases: {num_cases}")
@@ -401,13 +847,54 @@ def print_summary(results: dict[str, Any]):
 
 async def main():
     """Main entry point."""
-    parser = argparse.ArgumentParser(description="Run toolset evaluations")
-    parser.add_argument(
-        "--category",
-        choices=["uniques", "thinking", "multi_agent", "reflection", "all"],
-        default="all",
-        help="Category to evaluate",
+    parser = argparse.ArgumentParser(
+        description="Run toolset evaluations",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  # Run all evaluations
+  python run_evals.py
+
+  # Run a specific category
+  python run_evals.py --category thinking
+
+  # Run a single toolset
+  python run_evals.py --toolset cot
+
+  # Run multiple toolsets
+  python run_evals.py --toolsets cot,tot,beam
+
+  # Run toolsets from different categories
+  python run_evals.py --toolsets cot,multi_personas,self_refine
+
+Available toolsets:
+  uniques: todo, search
+  thinking: beam, cot, got, mcts, tot
+  multi_agent: multi_personas, persona_debate
+  reflection: self_refine, reflection, self_ask
+  combinations: research_assistant, creative_problem_solver, strategic_decision_maker, code_architect
+        """,
     )
+    
+    # Create mutually exclusive group for category/toolset selection
+    selection_group = parser.add_mutually_exclusive_group()
+    selection_group.add_argument(
+        "--category",
+        choices=["uniques", "thinking", "multi_agent", "reflection", "combinations", "all"],
+        default="all",
+        help="Category to evaluate (default: all)",
+    )
+    selection_group.add_argument(
+        "--toolset",
+        type=str,
+        help="Single toolset to evaluate (e.g., cot, todo, multi_personas)",
+    )
+    selection_group.add_argument(
+        "--toolsets",
+        type=str,
+        help="Comma-separated list of toolsets to evaluate (e.g., cot,tot,beam)",
+    )
+    
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -435,11 +922,44 @@ async def main():
         action="store_true",
         help="Run evaluations in parallel instead of sequentially",
     )
+    parser.add_argument(
+        "--list-toolsets",
+        action="store_true",
+        help="List all available toolsets and exit",
+    )
+    parser.add_argument(
+        "--use-llm-judge",
+        action="store_true",
+        help="Enable LLM Judge evaluators for quality assessment (slower, costs money)",
+    )
+    parser.add_argument(
+        "--max-duration",
+        type=float,
+        default=300.0,
+        help="Maximum allowed execution time in seconds (default: 300)",
+    )
 
     args = parser.parse_args()
+    
+    # Handle --list-toolsets flag
+    if args.list_toolsets:
+        print("Available toolsets by category:\n")
+        categories = ["uniques", "thinking", "multi_agent", "reflection", "combinations"]
+        for category in categories:
+            toolsets = get_toolsets_by_category(category)
+            print(f"{category}:")
+            for toolset in toolsets:
+                info = TOOLSET_REGISTRY[toolset]
+                print(f"  - {toolset:25s} ({info['display_name']})")
+            print()
+        sys.exit(0)
 
     # Setup configuration
-    config = EvaluationConfig(api_key=args.api_key)
+    config = EvaluationConfig(
+        api_key=args.api_key,
+        use_llm_judge=args.use_llm_judge,
+        max_duration_seconds=args.max_duration,
+    )
     if args.no_logfire:
         config.logfire_enabled = False
 
@@ -482,15 +1002,26 @@ async def main():
     try:
         sequential = not args.parallel  # Default to sequential unless --parallel flag is set
         
-        if args.category == "uniques":
-            results = {"uniques": await run_uniques(config)}
+        # Determine what to run based on arguments
+        if args.toolset:
+            # Run a single toolset
+            results = await run_multiple_toolsets([args.toolset], config, sequential=sequential)
+        elif args.toolsets:
+            # Run multiple toolsets
+            toolset_names = [name.strip() for name in args.toolsets.split(",")]
+            results = await run_multiple_toolsets(toolset_names, config, sequential=sequential)
+        elif args.category == "uniques":
+            results = {"uniques": await run_uniques(config, sequential=sequential)}
         elif args.category == "thinking":
             results = {"thinking": await run_thinking(config)}
         elif args.category == "multi_agent":
             results = {"multi_agent": await run_multi_agent(config)}
         elif args.category == "reflection":
             results = {"reflection": await run_reflection(config)}
+        elif args.category == "combinations":
+            results = {"combinations": await run_combinations(config)}
         else:
+            # Run all categories
             results = await run_all(config, sequential=sequential)
 
         # Print summary

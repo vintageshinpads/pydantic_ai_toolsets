@@ -91,6 +91,23 @@ class GoTStorageProtocol(Protocol):
         """
         ...
 
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+        
+        Args:
+            item_id: ID of the item (node_id, edge_id, or evaluation_id)
+            link_id: ID of the link
+        """
+        ...
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+        
+        Args:
+            link_id: ID of the link
+        """
+        ...
+
 
 @dataclass
 class GoTStorage:
@@ -122,6 +139,8 @@ class GoTStorage:
     _edges: dict[str, GraphEdge] = field(default_factory=dict)
     _evaluations: dict[str, NodeEvaluation] = field(default_factory=dict)
     _metrics: UsageMetrics | None = field(default=None)
+    _links: dict[str, list[str]] = field(default_factory=dict)  # item_id -> list of link IDs
+    _linked_from: list[str] = field(default_factory=list)  # list of link IDs where this storage is target
 
     def __init__(self, *, track_usage: bool = False) -> None:
         """Initialize storage with optional metrics tracking.
@@ -133,6 +152,8 @@ class GoTStorage:
         self._edges = {}
         self._evaluations = {}
         self._metrics = None
+        self._links = {}
+        self._linked_from = []
         if track_usage:
             import os
 
@@ -283,5 +304,79 @@ class GoTStorage:
         self._nodes.clear()
         self._edges.clear()
         self._evaluations.clear()
+        self._links.clear()
+        self._linked_from.clear()
         if self._metrics:
             self._metrics.clear()
+
+    @property
+    def links(self) -> dict[str, list[str]]:
+        """Get outgoing links dictionary (item_id -> list of link IDs)."""
+        return self._links
+
+    @property
+    def linked_from(self) -> list[str]:
+        """Get incoming links list (link IDs where this storage is target)."""
+        return self._linked_from
+
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+
+        Args:
+            item_id: ID of the item (node_id, edge_id, or evaluation_id)
+            link_id: ID of the link
+        """
+        if item_id not in self._links:
+            self._links[item_id] = []
+        if link_id not in self._links[item_id]:
+            self._links[item_id].append(link_id)
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+
+        Args:
+            link_id: ID of the link
+        """
+        if link_id not in self._linked_from:
+            self._linked_from.append(link_id)
+
+    def get_state_summary(self) -> str:
+        """Get a human-readable summary of the storage state.
+
+        Returns:
+            Formatted string summary of nodes, edges, and evaluations.
+        """
+        stats = self.get_statistics()
+        lines: list[str] = []
+        lines.append(f"Graph of Thought: {stats['total_nodes']} nodes, {stats['total_edges']} edges, {stats['evaluations']} evaluations")
+        if stats.get("solution_nodes", 0) > 0:
+            lines.append(f"  - {stats['solution_nodes']} solution nodes")
+        if stats.get("active_nodes", 0) > 0:
+            lines.append(f"  - {stats['active_nodes']} active nodes")
+        if self._nodes:
+            latest_node = list(self._nodes.values())[-1]
+            lines.append(f"  Latest node: {latest_node.content[:100]}..." if len(latest_node.content) > 100 else f"  Latest node: {latest_node.content}")
+        return "\n".join(lines)
+
+    def get_outputs_for_linking(self) -> list[dict[str, str]]:
+        """Get list of linkable items with their IDs and descriptions.
+
+        Returns:
+            List of dictionaries with 'id' and 'description' keys for nodes, edges, and evaluations.
+        """
+        linkable_items: list[dict[str, str]] = []
+        # Add nodes
+        for node_id, node in self._nodes.items():
+            description = f"Node {node_id}: {node.content[:100]}..." if len(node.content) > 100 else f"Node {node_id}: {node.content}"
+            if node.is_solution:
+                description += " [SOLUTION]"
+            linkable_items.append({"id": node_id, "description": description})
+        # Add edges
+        for edge_id, edge in self._edges.items():
+            description = f"Edge {edge_id}: {edge.source_id} → {edge.target_id} ({edge.edge_type})"
+            linkable_items.append({"id": edge_id, "description": description})
+        # Add evaluations
+        for node_id, evaluation in self._evaluations.items():
+            description = f"Evaluation for node {node_id}: score={evaluation.score}"
+            linkable_items.append({"id": node_id, "description": description})
+        return linkable_items

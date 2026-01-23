@@ -53,6 +53,23 @@ class TodoStorageProtocol(Protocol):
         """
         ...
 
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+        
+        Args:
+            item_id: ID of the item (todo_id)
+            link_id: ID of the link
+        """
+        ...
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+        
+        Args:
+            link_id: ID of the link
+        """
+        ...
+
 
 @dataclass
 class TodoStorage:
@@ -80,6 +97,8 @@ class TodoStorage:
 
     _todos: list[Todo] = field(default_factory=list)
     _metrics: UsageMetrics | None = field(default=None)
+    _links: dict[str, list[str]] = field(default_factory=dict)  # item_id -> list of link IDs
+    _linked_from: list[str] = field(default_factory=list)  # list of link IDs where this storage is target
 
     def __init__(self, *, track_usage: bool = False) -> None:
         """Initialize storage with optional metrics tracking.
@@ -89,6 +108,8 @@ class TodoStorage:
         """
         self._todos = []
         self._metrics = None
+        self._links = {}
+        self._linked_from = []
         if track_usage:
             import os
 
@@ -165,5 +186,67 @@ class TodoStorage:
     def clear(self) -> None:
         """Clear all todos and reset metrics."""
         self._todos.clear()
+        self._links.clear()
+        self._linked_from.clear()
         if self._metrics:
             self._metrics.clear()
+
+    @property
+    def links(self) -> dict[str, list[str]]:
+        """Get outgoing links dictionary (item_id -> list of link IDs)."""
+        return self._links
+
+    @property
+    def linked_from(self) -> list[str]:
+        """Get incoming links list (link IDs where this storage is target)."""
+        return self._linked_from
+
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+
+        Args:
+            item_id: ID of the todo item
+            link_id: ID of the link
+        """
+        if item_id not in self._links:
+            self._links[item_id] = []
+        if link_id not in self._links[item_id]:
+            self._links[item_id].append(link_id)
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+
+        Args:
+            link_id: ID of the link
+        """
+        if link_id not in self._linked_from:
+            self._linked_from.append(link_id)
+
+    def get_state_summary(self) -> str:
+        """Get a human-readable summary of the storage state.
+
+        Returns:
+            Formatted string summary of todos.
+        """
+        stats = self.get_statistics()
+        lines: list[str] = []
+        lines.append(f"Todo: {stats['total_todos']} tasks ({stats['pending']} pending, {stats['in_progress']} in progress, {stats['completed']} completed)")
+        if stats["completion_rate"] > 0:
+            lines.append(f"  - Completion rate: {stats['completion_rate']:.1%}")
+        if self._todos:
+            latest_todo = self._todos[-1]
+            lines.append(f"  Latest: {latest_todo.content[:100]}..." if len(latest_todo.content) > 100 else f"  Latest: {latest_todo.content} [{latest_todo.status}]")
+        return "\n".join(lines)
+
+    def get_outputs_for_linking(self) -> list[dict[str, str]]:
+        """Get list of linkable items with their IDs and descriptions.
+
+        Returns:
+            List of dictionaries with 'id' and 'description' keys for todos.
+        """
+        linkable_items: list[dict[str, str]] = []
+        for i, todo in enumerate(self._todos):
+            item_id = str(i)
+            description = f"Todo #{i+1} [{todo.status}]: {todo.content[:100]}..." if len(todo.content) > 100 else f"Todo #{i+1} [{todo.status}]: {todo.content}"
+            linkable_items.append({"id": item_id, "description": description})
+        return linkable_items

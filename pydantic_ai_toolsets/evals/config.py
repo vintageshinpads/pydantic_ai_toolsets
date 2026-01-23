@@ -15,6 +15,9 @@ class EvaluationConfig(BaseModel):
     max_tokens: int | None = None
     timeout_seconds: int = 300
     logfire_enabled: bool = True
+    use_llm_judge: bool = False
+    max_duration_seconds: float = 300.0
+    llm_judge_model: str | None = None
 
     def get_model_string(self) -> str:
         """Get the model string for pydantic-ai Agent.

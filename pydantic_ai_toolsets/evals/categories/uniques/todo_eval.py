@@ -8,6 +8,7 @@ from pydantic_evals import Case, Dataset
 from pydantic_ai_toolsets.evals.base import AgentRunner
 from pydantic_ai_toolsets.evals.config import EvaluationConfig
 from pydantic_ai_toolsets.evals.datasets.uniques_cases import TODO_CASES
+from pydantic_ai_toolsets.evals.evaluators import create_evaluators
 
 try:
     from pydantic_ai_toolsets.toolsets.to_do import TodoStorage, create_todo_toolset
@@ -106,7 +107,7 @@ def create_todo_dataset(config: EvaluationConfig) -> tuple[Dataset, Callable]:
     dataset = Dataset(
         name="todo_toolset_evaluation",
         cases=pydantic_cases,
-        evaluators=[],  # We can add evaluators here later
+        evaluators=create_evaluators(config),
     )
 
     return dataset, todo_task

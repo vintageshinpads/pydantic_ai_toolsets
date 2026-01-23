@@ -73,6 +73,23 @@ class BeamStorageProtocol(Protocol):
         """
         ...
 
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+        
+        Args:
+            item_id: ID of the item (candidate_id or step_id)
+            link_id: ID of the link
+        """
+        ...
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+        
+        Args:
+            link_id: ID of the link
+        """
+        ...
+
 
 @dataclass
 class BeamStorage:
@@ -102,6 +119,8 @@ class BeamStorage:
     _candidates: dict[str, BeamCandidate] = field(default_factory=dict)
     _steps: list[BeamStep] = field(default_factory=list)
     _metrics: UsageMetrics | None = field(default=None)
+    _links: dict[str, list[str]] = field(default_factory=dict)  # item_id -> list of link IDs
+    _linked_from: list[str] = field(default_factory=list)  # list of link IDs where this storage is target
 
     def __init__(self, *, track_usage: bool = False) -> None:
         """Initialize storage with optional metrics tracking.
@@ -112,6 +131,8 @@ class BeamStorage:
         self._candidates = {}
         self._steps = []
         self._metrics = None
+        self._links = {}
+        self._linked_from = []
         if track_usage:
             import os
 
@@ -226,5 +247,74 @@ class BeamStorage:
         """Clear all candidates, steps, and reset metrics."""
         self._candidates.clear()
         self._steps.clear()
+        self._links.clear()
+        self._linked_from.clear()
         if self._metrics:
             self._metrics.clear()
+
+    @property
+    def links(self) -> dict[str, list[str]]:
+        """Get outgoing links dictionary (item_id -> list of link IDs)."""
+        return self._links
+
+    @property
+    def linked_from(self) -> list[str]:
+        """Get incoming links list (link IDs where this storage is target)."""
+        return self._linked_from
+
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+
+        Args:
+            item_id: ID of the item (candidate_id or step index as string)
+            link_id: ID of the link
+        """
+        if item_id not in self._links:
+            self._links[item_id] = []
+        if link_id not in self._links[item_id]:
+            self._links[item_id].append(link_id)
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+
+        Args:
+            link_id: ID of the link
+        """
+        if link_id not in self._linked_from:
+            self._linked_from.append(link_id)
+
+    def get_state_summary(self) -> str:
+        """Get a human-readable summary of the storage state.
+
+        Returns:
+            Formatted string summary of candidates and steps.
+        """
+        stats = self.get_statistics()
+        lines: list[str] = []
+        lines.append(f"Beam Search: {stats['total_candidates']} candidates, {stats['total_steps']} steps")
+        if stats.get("best_score", None) is not None:
+            lines.append(f"  - Best score: {stats['best_score']}")
+        if self._candidates:
+            best_candidate = max(self._candidates.values(), key=lambda c: c.score if c.score is not None else float('-inf'))
+            lines.append(f"  Best candidate: {best_candidate.content[:100]}..." if len(best_candidate.content) > 100 else f"  Best candidate: {best_candidate.content}")
+        return "\n".join(lines)
+
+    def get_outputs_for_linking(self) -> list[dict[str, str]]:
+        """Get list of linkable items with their IDs and descriptions.
+
+        Returns:
+            List of dictionaries with 'id' and 'description' keys for candidates and steps.
+        """
+        linkable_items: list[dict[str, str]] = []
+        # Add candidates
+        for candidate_id, candidate in self._candidates.items():
+            description = f"Candidate {candidate_id} (depth {candidate.depth}): {candidate.content[:100]}..." if len(candidate.content) > 100 else f"Candidate {candidate_id} (depth {candidate.depth}): {candidate.content}"
+            if candidate.score is not None:
+                description += f" [score={candidate.score}]"
+            linkable_items.append({"id": candidate_id, "description": description})
+        # Add steps
+        for step in self._steps:
+            step_id = str(step.step_index)
+            description = f"Step {step.step_index}: beam_width={step.beam_width}, {len(step.candidate_ids)} candidates"
+            linkable_items.append({"id": step_id, "description": description})
+        return linkable_items

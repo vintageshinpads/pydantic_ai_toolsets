@@ -72,6 +72,23 @@ class ReflectionStorageProtocol(Protocol):
         """
         ...
 
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+        
+        Args:
+            item_id: ID of the item (output_id or critique_id)
+            link_id: ID of the link
+        """
+        ...
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+        
+        Args:
+            link_id: ID of the link
+        """
+        ...
+
 
 @dataclass
 class ReflectionStorage:
@@ -101,6 +118,8 @@ class ReflectionStorage:
     _outputs: dict[str, ReflectionOutput] = field(default_factory=dict)
     _critiques: dict[str, Critique] = field(default_factory=dict)
     _metrics: UsageMetrics | None = field(default=None)
+    _links: dict[str, list[str]] = field(default_factory=dict)  # item_id -> list of link IDs
+    _linked_from: list[str] = field(default_factory=list)  # list of link IDs where this storage is target
 
     def __init__(self, *, track_usage: bool = False) -> None:
         """Initialize storage with optional metrics tracking.
@@ -111,6 +130,8 @@ class ReflectionStorage:
         self._outputs = {}
         self._critiques = {}
         self._metrics = None
+        self._links = {}
+        self._linked_from = []
         if track_usage:
             import os
 
@@ -215,5 +236,75 @@ class ReflectionStorage:
         """Clear all outputs, critiques, and reset metrics."""
         self._outputs.clear()
         self._critiques.clear()
+        self._links.clear()
+        self._linked_from.clear()
         if self._metrics:
             self._metrics.clear()
+
+    @property
+    def links(self) -> dict[str, list[str]]:
+        """Get outgoing links dictionary (item_id -> list of link IDs)."""
+        return self._links
+
+    @property
+    def linked_from(self) -> list[str]:
+        """Get incoming links list (link IDs where this storage is target)."""
+        return self._linked_from
+
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+
+        Args:
+            item_id: ID of the item (output_id or critique_id)
+            link_id: ID of the link
+        """
+        if item_id not in self._links:
+            self._links[item_id] = []
+        if link_id not in self._links[item_id]:
+            self._links[item_id].append(link_id)
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+
+        Args:
+            link_id: ID of the link
+        """
+        if link_id not in self._linked_from:
+            self._linked_from.append(link_id)
+
+    def get_state_summary(self) -> str:
+        """Get a human-readable summary of the storage state.
+
+        Returns:
+            Formatted string summary of outputs and critiques.
+        """
+        stats = self.get_statistics()
+        lines: list[str] = []
+        lines.append(f"Reflection: {stats['total_outputs']} outputs, {stats['total_critiques']} critiques")
+        if stats["final_outputs"] > 0:
+            lines.append(f"  - {stats['final_outputs']} final outputs")
+        if stats["max_cycle"] > 0:
+            lines.append(f"  - Max cycle: {stats['max_cycle']}")
+        if self._outputs:
+            latest_output = list(self._outputs.values())[-1]
+            lines.append(f"  Latest output: {latest_output.content[:100]}..." if len(latest_output.content) > 100 else f"  Latest output: {latest_output.content}")
+        return "\n".join(lines)
+
+    def get_outputs_for_linking(self) -> list[dict[str, str]]:
+        """Get list of linkable items with their IDs and descriptions.
+
+        Returns:
+            List of dictionaries with 'id' and 'description' keys for outputs and critiques.
+        """
+        linkable_items: list[dict[str, str]] = []
+        # Add outputs
+        for output_id, output in self._outputs.items():
+            description = f"Output {output_id} (cycle {output.cycle}): {output.content[:100]}..." if len(output.content) > 100 else f"Output {output_id} (cycle {output.cycle}): {output.content}"
+            if output.is_final:
+                description += " [FINAL]"
+            linkable_items.append({"id": output_id, "description": description})
+        # Add critiques
+        for critique_id, critique in self._critiques.items():
+            description = f"Critique {critique_id} for output {critique.output_id}: {critique.content[:100]}..." if len(critique.content) > 100 else f"Critique {critique_id} for output {critique.output_id}: {critique.content}"
+            linkable_items.append({"id": critique_id, "description": description})
+        return linkable_items

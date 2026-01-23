@@ -91,6 +91,23 @@ class SelfAskStorageProtocol(Protocol):
         """
         ...
 
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+        
+        Args:
+            item_id: ID of the item (question_id, answer_id, or final_answer_id)
+            link_id: ID of the link
+        """
+        ...
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+        
+        Args:
+            link_id: ID of the link
+        """
+        ...
+
 
 @dataclass
 class SelfAskStorage:
@@ -122,6 +139,8 @@ class SelfAskStorage:
     _answers: dict[str, Answer] = field(default_factory=dict)
     _final_answers: dict[str, FinalAnswer] = field(default_factory=dict)
     _metrics: UsageMetrics | None = field(default=None)
+    _links: dict[str, list[str]] = field(default_factory=dict)  # item_id -> list of link IDs
+    _linked_from: list[str] = field(default_factory=list)  # list of link IDs where this storage is target
 
     # Maximum depth constant
     MAX_DEPTH: int = MAX_DEPTH
@@ -136,6 +155,8 @@ class SelfAskStorage:
         self._answers = {}
         self._final_answers = {}
         self._metrics = None
+        self._links = {}
+        self._linked_from = []
         if track_usage:
             import os
 
@@ -272,5 +293,79 @@ class SelfAskStorage:
         self._questions.clear()
         self._answers.clear()
         self._final_answers.clear()
+        self._links.clear()
+        self._linked_from.clear()
         if self._metrics:
             self._metrics.clear()
+
+    @property
+    def links(self) -> dict[str, list[str]]:
+        """Get outgoing links dictionary (item_id -> list of link IDs)."""
+        return self._links
+
+    @property
+    def linked_from(self) -> list[str]:
+        """Get incoming links list (link IDs where this storage is target)."""
+        return self._linked_from
+
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+
+        Args:
+            item_id: ID of the item (question_id, answer_id, or final_answer_id)
+            link_id: ID of the link
+        """
+        if item_id not in self._links:
+            self._links[item_id] = []
+        if link_id not in self._links[item_id]:
+            self._links[item_id].append(link_id)
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+
+        Args:
+            link_id: ID of the link
+        """
+        if link_id not in self._linked_from:
+            self._linked_from.append(link_id)
+
+    def get_state_summary(self) -> str:
+        """Get a human-readable summary of the storage state.
+
+        Returns:
+            Formatted string summary of questions, answers, and final answers.
+        """
+        stats = self.get_statistics()
+        lines: list[str] = []
+        lines.append(f"Self-Ask: {stats['total_questions']} questions, {stats['total_answers']} answers, {stats['total_final_answers']} final answers")
+        if stats["main_questions"] > 0:
+            lines.append(f"  - {stats['main_questions']} main questions")
+        if stats["answered_questions"] > 0:
+            lines.append(f"  - {stats['answered_questions']} answered")
+        if stats["max_depth_reached"] > 0:
+            lines.append(f"  - Max depth: {stats['max_depth_reached']}")
+        if self._final_answers:
+            latest_fa = list(self._final_answers.values())[-1]
+            lines.append(f"  Latest final answer: {latest_fa.content[:100]}..." if len(latest_fa.content) > 100 else f"  Latest final answer: {latest_fa.content}")
+        return "\n".join(lines)
+
+    def get_outputs_for_linking(self) -> list[dict[str, str]]:
+        """Get list of linkable items with their IDs and descriptions.
+
+        Returns:
+            List of dictionaries with 'id' and 'description' keys for questions, answers, and final answers.
+        """
+        linkable_items: list[dict[str, str]] = []
+        # Add questions
+        for question_id, question in self._questions.items():
+            description = f"Question: {question.question[:100]}..." if len(question.question) > 100 else f"Question: {question.question}"
+            linkable_items.append({"id": question_id, "description": description})
+        # Add answers
+        for answer_id, answer in self._answers.items():
+            description = f"Answer: {answer.content[:100]}..." if len(answer.content) > 100 else f"Answer: {answer.content}"
+            linkable_items.append({"id": answer_id, "description": description})
+        # Add final answers
+        for final_answer_id, final_answer in self._final_answers.items():
+            description = f"Final Answer: {final_answer.content[:100]}..." if len(final_answer.content) > 100 else f"Final Answer: {final_answer.content}"
+            linkable_items.append({"id": final_answer_id, "description": description})
+        return linkable_items

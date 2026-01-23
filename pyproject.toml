@@ -16,6 +16,7 @@ dependencies = [
     "logfire>=4.19.0",
     "pydantic>=2.12.5",
     "pydantic-ai[logfire]>=1.44.0",
+    "pydantic-evals[logfire]>=1.44.0",
     "trafilatura>=2.0.0",
 ]
 

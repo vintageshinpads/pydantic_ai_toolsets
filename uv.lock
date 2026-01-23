@@ -2129,6 +2129,7 @@ dependencies = [
     { name = "logfire" },
     { name = "pydantic" },
     { name = "pydantic-ai" },
+    { name = "pydantic-evals", extra = ["logfire"] },
     { name = "trafilatura" },
 ]
 
@@ -2138,6 +2139,7 @@ requires-dist = [
     { name = "logfire", specifier = ">=4.19.0" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pydantic-ai", extras = ["logfire"], specifier = ">=1.44.0" },
+    { name = "pydantic-evals", extras = ["logfire"], specifier = ">=1.44.0" },
     { name = "trafilatura", specifier = ">=2.0.0" },
 ]
 
@@ -2227,6 +2229,11 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/10/0c/3a11101799972833585458caa5c0aa1b1cc8045acaaaec70846cb5dfdb3a/pydantic_evals-1.44.0.tar.gz", hash = "sha256:d93733e1d042c8f312645a969d7496b97d18d0030cb47174e57047ac56a2fc81", size = 47174, upload-time = "2026-01-17T01:26:10.745Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/20/4a/0bb5c78a0c82eaa2fe4b4caf15afa676aa37cad8b3dfeabb7766f7f651df/pydantic_evals-1.44.0-py3-none-any.whl", hash = "sha256:6eed03e42cc0e6f9fd022345dce3db0113614052321037efeb47a408a95f460c", size = 56346, upload-time = "2026-01-17T01:26:02.053Z" },
+]
+
+[package.optional-dependencies]
+logfire = [
+    { name = "logfire" },
 ]
 
 [[package]]

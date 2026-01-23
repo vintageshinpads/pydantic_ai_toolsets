@@ -72,6 +72,23 @@ class SearchStorageProtocol(Protocol):
         """
         ...
 
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+        
+        Args:
+            item_id: ID of the item (result_id or content_id)
+            link_id: ID of the link
+        """
+        ...
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+        
+        Args:
+            link_id: ID of the link
+        """
+        ...
+
 
 @dataclass
 class SearchStorage:
@@ -101,6 +118,8 @@ class SearchStorage:
     _search_results: dict[str, SearchResult] = field(default_factory=dict)
     _extracted_contents: dict[str, ExtractedContent] = field(default_factory=dict)
     _metrics: UsageMetrics | None = field(default=None)
+    _links: dict[str, list[str]] = field(default_factory=dict)  # item_id -> list of link IDs
+    _linked_from: list[str] = field(default_factory=list)  # list of link IDs where this storage is target
 
     def __init__(self, *, track_usage: bool = False) -> None:
         """Initialize storage with optional metrics tracking.
@@ -111,6 +130,8 @@ class SearchStorage:
         self._search_results = {}
         self._extracted_contents = {}
         self._metrics = None
+        self._links = {}
+        self._linked_from = []
         if track_usage:
             import os
 
@@ -209,5 +230,71 @@ class SearchStorage:
         """Clear all search results, extracted contents, and reset metrics."""
         self._search_results.clear()
         self._extracted_contents.clear()
+        self._links.clear()
+        self._linked_from.clear()
         if self._metrics:
             self._metrics.clear()
+
+    @property
+    def links(self) -> dict[str, list[str]]:
+        """Get outgoing links dictionary (item_id -> list of link IDs)."""
+        return self._links
+
+    @property
+    def linked_from(self) -> list[str]:
+        """Get incoming links list (link IDs where this storage is target)."""
+        return self._linked_from
+
+    def add_link(self, item_id: str, link_id: str) -> None:
+        """Add an outgoing link for an item.
+
+        Args:
+            item_id: ID of the item (search_result_id or extracted_content_id)
+            link_id: ID of the link
+        """
+        if item_id not in self._links:
+            self._links[item_id] = []
+        if link_id not in self._links[item_id]:
+            self._links[item_id].append(link_id)
+
+    def add_linked_from(self, link_id: str) -> None:
+        """Add an incoming link.
+
+        Args:
+            link_id: ID of the link
+        """
+        if link_id not in self._linked_from:
+            self._linked_from.append(link_id)
+
+    def get_state_summary(self) -> str:
+        """Get a human-readable summary of the storage state.
+
+        Returns:
+            Formatted string summary of search results and extracted contents.
+        """
+        stats = self.get_statistics()
+        lines: list[str] = []
+        lines.append(f"Search: {stats['total_searches']} queries, {stats['total_results']} results, {stats['total_extractions']} extractions")
+        if stats["unique_urls"] > 0:
+            lines.append(f"  - {stats['unique_urls']} unique URLs")
+        if self._search_results:
+            latest_result = list(self._search_results.values())[-1]
+            lines.append(f"  Latest result: {latest_result.title[:100]}..." if len(latest_result.title) > 100 else f"  Latest result: {latest_result.title}")
+        return "\n".join(lines)
+
+    def get_outputs_for_linking(self) -> list[dict[str, str]]:
+        """Get list of linkable items with their IDs and descriptions.
+
+        Returns:
+            List of dictionaries with 'id' and 'description' keys for search results and extracted contents.
+        """
+        linkable_items: list[dict[str, str]] = []
+        # Add search results
+        for result_id, result in self._search_results.items():
+            description = f"Search result: {result.title[:100]}..." if len(result.title) > 100 else f"Search result: {result.title}"
+            linkable_items.append({"id": result_id, "description": description})
+        # Add extracted contents
+        for content_id, content in self._extracted_contents.items():
+            description = f"Extracted content from {content.url}: {content.content[:100]}..." if len(content.content) > 100 else f"Extracted content from {content.url}: {content.content}"
+            linkable_items.append({"id": content_id, "description": description})
+        return linkable_items
