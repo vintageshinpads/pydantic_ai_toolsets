@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .types import Answer, FinalAnswer, Question, MAX_DEPTH
 
@@ -81,6 +81,14 @@ class SelfAskStorageProtocol(Protocol):
     @final_answers.setter
     def final_answers(self, value: FinalAnswer) -> None:
         """Add or update a final answer in the dictionary."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+        
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
         ...
 
 
@@ -206,6 +214,58 @@ class SelfAskStorage:
             stats["avg_confidence_score"] = avg_confidence
 
         return stats
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
+        summary_dict: dict[str, Any] = {
+            "toolset": "self_ask",
+            "statistics": self.get_statistics(),
+        }
+
+        # Add storage-specific data
+        summary_dict["storage"] = {
+            "questions": {
+                question_id: {
+                    "question_id": question.question_id,
+                    "question": question.question,
+                    "depth": question.depth,
+                    "is_main": question.is_main,
+                    "status": question.status.value if hasattr(question.status, "value") else str(question.status),
+                    "parent_question_id": question.parent_question_id,
+                }
+                for question_id, question in self._questions.items()
+            },
+            "answers": {
+                answer_id: {
+                    "answer_id": answer.answer_id,
+                    "question_id": answer.question_id,
+                    "content": answer.content,
+                    "confidence_score": answer.confidence_score,
+                    "requires_followup": answer.requires_followup,
+                }
+                for answer_id, answer in self._answers.items()
+            },
+            "final_answers": {
+                final_answer_id: {
+                    "final_answer_id": fa.final_answer_id,
+                    "main_question_id": fa.main_question_id,
+                    "content": fa.content,
+                    "is_complete": fa.is_complete,
+                    "composed_from_answers": fa.composed_from_answers,
+                }
+                for final_answer_id, fa in self._final_answers.items()
+            },
+        }
+
+        # Add metrics if available
+        if self._metrics:
+            summary_dict["usage_metrics"] = self._metrics.to_dict()
+
+        return summary_dict
 
     def clear(self) -> None:
         """Clear all questions, answers, final answers, and reset metrics."""

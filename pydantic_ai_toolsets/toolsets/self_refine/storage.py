@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .types import Feedback, RefinementOutput
 
@@ -62,6 +62,14 @@ class SelfRefineStorageProtocol(Protocol):
     @feedbacks.setter
     def feedbacks(self, value: Feedback) -> None:
         """Add or update a feedback in the dictionary."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+        
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
         ...
 
 
@@ -162,6 +170,46 @@ class SelfRefineStorage:
             stats["avg_quality_score"] = avg_quality
 
         return stats
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
+        summary_dict: dict[str, Any] = {
+            "toolset": "self_refine",
+            "statistics": self.get_statistics(),
+        }
+
+        # Add storage-specific data
+        summary_dict["storage"] = {
+            "outputs": {
+                output_id: {
+                    "output_id": output.output_id,
+                    "content": output.content,
+                    "iteration": output.iteration,
+                    "is_final": output.is_final,
+                    "quality_score": output.quality_score,
+                }
+                for output_id, output in self._outputs.items()
+            },
+            "feedbacks": {
+                feedback_id: {
+                    "feedback_id": feedback.feedback_id,
+                    "output_id": feedback.output_id,
+                    "content": feedback.content,
+                    "aspects": feedback.aspects,
+                }
+                for feedback_id, feedback in self._feedbacks.items()
+            },
+        }
+
+        # Add metrics if available
+        if self._metrics:
+            summary_dict["usage_metrics"] = self._metrics.to_dict()
+
+        return summary_dict
 
     def clear(self) -> None:
         """Clear all outputs, feedbacks, and reset metrics."""

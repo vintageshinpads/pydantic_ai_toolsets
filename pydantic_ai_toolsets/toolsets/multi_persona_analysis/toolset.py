@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from typing import Any
 
@@ -206,6 +207,7 @@ def create_persona_toolset(
     storage: PersonaStorageProtocol | None = None,
     *,
     id: str | None = None,
+    track_usage: bool = False,
 ) -> FunctionToolset[Any]:
     """Create a multi-persona toolset for diverse perspective analysis.
 
@@ -217,6 +219,7 @@ def create_persona_toolset(
             You can provide a custom storage implementing PersonaStorageProtocol
             for persistence or integration with other systems.
         id: Optional unique ID for the toolset.
+        track_usage: If True, enables usage metrics collection in storage.
 
     Returns:
         FunctionToolset compatible with any pydantic-ai agent.
@@ -241,11 +244,20 @@ def create_persona_toolset(
         print(storage.session)
         print(storage.personas)
         print(storage.responses)
+
+        # With metrics tracking
+        storage = PersonaStorage(track_usage=True)
+        toolset = create_persona_toolset(storage=storage)
+        print(storage.metrics.total_tokens())
         ```
     """
-    _storage = storage if storage is not None else PersonaStorage()
+    if storage is not None:
+        _storage = storage
+    else:
+        _storage = PersonaStorage(track_usage=track_usage)
 
     toolset: FunctionToolset[Any] = FunctionToolset(id=id)
+    _metrics = getattr(_storage, "metrics", None) if hasattr(_storage, "metrics") else None
 
     def _get_status_summary() -> str:
         """Get one-line status summary."""
@@ -284,6 +296,8 @@ def create_persona_toolset(
     @toolset.tool(description=READ_PERSONAS_DESCRIPTION)
     async def read_personas() -> str:
         """Read the current persona session state."""
+        start_time = time.perf_counter()
+
         if _storage.session is None:
             return f"{_get_status_summary()}\n\nNo persona session active.\n\nNext: {_get_next_hint()}"
 
@@ -339,11 +353,21 @@ def create_persona_toolset(
         lines.append("")
         lines.append(f"Next: {_get_next_hint()}")
 
-        return "\n".join(lines)
+        result = "\n".join(lines)
+
+        # Record metrics if tracking is enabled
+        if _metrics is not None:
+            duration_ms = (time.perf_counter() - start_time) * 1000
+            _metrics.record_invocation("read_personas", "", result, duration_ms)
+
+        return result
 
     @toolset.tool(description=INITIATE_PERSONA_SESSION_DESCRIPTION)
     async def initiate_persona_session(item: InitiatePersonaSessionItem) -> str:
         """Initiate a new persona analysis session."""
+        start_time = time.perf_counter()
+        input_text = item.model_dump_json() if _metrics else ""
+
         session_id = str(uuid.uuid4())
         session = PersonaSession(
             session_id=session_id,
@@ -354,14 +378,24 @@ def create_persona_toolset(
             status="active",
         )
         _storage.session = session
-        return (
+        result = (
             f"Initiated persona session {session_id} on problem: {item.problem}\n"
             f"Process type: {item.process_type}, Max rounds: {item.max_rounds}"
         )
 
+        # Record metrics if tracking is enabled
+        if _metrics is not None:
+            duration_ms = (time.perf_counter() - start_time) * 1000
+            _metrics.record_invocation("initiate_persona_session", input_text, result, duration_ms)
+
+        return result
+
     @toolset.tool(description=CREATE_PERSONA_DESCRIPTION)
     async def create_persona(item: CreatePersonaItem) -> str:
         """Create a new persona for the session."""
+        start_time = time.perf_counter()
+        input_text = item.model_dump_json() if _metrics else ""
+
         if _storage.session is None:
             return "No active session. Use initiate_persona_session first."
 
@@ -374,14 +408,24 @@ def create_persona_toolset(
             expertise_areas=item.expertise_areas,
         )
         _storage.personas = persona
-        return (
+        result = (
             f"Created persona [{persona_id}] {persona.name} ({persona.persona_type})\n"
             f"Expertise: {', '.join(persona.expertise_areas) if persona.expertise_areas else 'None'}"
         )
 
+        # Record metrics if tracking is enabled
+        if _metrics is not None:
+            duration_ms = (time.perf_counter() - start_time) * 1000
+            _metrics.record_invocation("create_persona", input_text, result, duration_ms)
+
+        return result
+
     @toolset.tool(description=ADD_PERSONA_RESPONSE_DESCRIPTION)
     async def add_persona_response(item: AddPersonaResponseItem) -> str:
         """Add a response from a persona."""
+        start_time = time.perf_counter()
+        input_text = item.model_dump_json() if _metrics else ""
+
         if _storage.session is None:
             return "No active session. Use initiate_persona_session first."
 
@@ -437,14 +481,24 @@ def create_persona_toolset(
         if session.status == "completed":
             status_note = " (Max rounds reached - session completed)"
 
-        return (
+        result = (
             f"Added response [{response_id}] from {persona.name} "
             f"(Round {round_number}){status_note}"
         )
 
+        # Record metrics if tracking is enabled
+        if _metrics is not None:
+            duration_ms = (time.perf_counter() - start_time) * 1000
+            _metrics.record_invocation("add_persona_response", input_text, result, duration_ms)
+
+        return result
+
     @toolset.tool(description=SYNTHESIZE_DESCRIPTION)
     async def synthesize(item: SynthesizeItem) -> str:
         """Synthesize all persona responses into a comprehensive solution."""
+        start_time = time.perf_counter()
+        input_text = item.model_dump_json() if _metrics else ""
+
         if _storage.session is None:
             return "No active session. Use initiate_persona_session first."
 
@@ -469,7 +523,14 @@ def create_persona_toolset(
 
         lines.append(f"\nSynthesis:\n{item.synthesis_content}")
 
-        return "\n".join(lines)
+        result = "\n".join(lines)
+
+        # Record metrics if tracking is enabled
+        if _metrics is not None:
+            duration_ms = (time.perf_counter() - start_time) * 1000
+            _metrics.record_invocation("synthesize", input_text, result, duration_ms)
+
+        return result
 
     return toolset
 

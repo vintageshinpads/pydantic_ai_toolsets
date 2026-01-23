@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .types import (
     Persona,
@@ -125,6 +125,14 @@ class PersonaDebateStorageProtocol(Protocol):
     @agreements.setter
     def agreements(self, value: PersonaAgreement) -> None:
         """Add or update an agreement in the dictionary."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+        
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
         ...
 
 
@@ -262,6 +270,75 @@ class PersonaDebateStorage:
             "current_round": current_round,
             "max_rounds": max_round,
         }
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
+        summary_dict: dict[str, Any] = {
+            "toolset": "multi_persona_debate",
+            "statistics": self.get_statistics(),
+        }
+
+        # Add storage-specific data
+        summary_dict["storage"] = {
+            "session": (
+                {
+                    "session_id": self._session.session_id,
+                    "problem": self._session.problem,
+                    "status": self._session.status,
+                    "current_round": self._session.current_round,
+                    "max_rounds": self._session.max_rounds,
+                }
+                if self._session
+                else None
+            ),
+            "personas": {
+                persona_id: {
+                    "persona_id": persona.persona_id,
+                    "name": persona.name,
+                    "persona_type": persona.persona_type,
+                    "description": persona.description,
+                }
+                for persona_id, persona in self._personas.items()
+            },
+            "positions": {
+                position_id: {
+                    "position_id": position.position_id,
+                    "persona_id": position.persona_id,
+                    "content": position.content,
+                    "round_number": position.round_number,
+                }
+                for position_id, position in self._positions.items()
+            },
+            "critiques": {
+                critique_id: {
+                    "critique_id": critique.critique_id,
+                    "persona_id": critique.persona_id,
+                    "target_position_id": critique.target_position_id,
+                    "content": critique.content,
+                    "round_number": critique.round_number,
+                }
+                for critique_id, critique in self._critiques.items()
+            },
+            "agreements": {
+                agreement_id: {
+                    "agreement_id": agreement.agreement_id,
+                    "persona_ids": agreement.persona_ids,
+                    "content": agreement.content,
+                    "round_number": agreement.round_number,
+                }
+                for agreement_id, agreement in self._agreements.items()
+            },
+        }
+
+        # Add metrics if available
+        if self._metrics:
+            summary_dict["usage_metrics"] = self._metrics.to_dict()
+
+        return summary_dict
 
     def clear(self) -> None:
         """Clear all debate data and reset metrics."""

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .types import Critique, ReflectionOutput
 
@@ -62,6 +62,14 @@ class ReflectionStorageProtocol(Protocol):
     @critiques.setter
     def critiques(self, value: Critique) -> None:
         """Add or update a critique in the dictionary."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+        
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
         ...
 
 
@@ -162,6 +170,46 @@ class ReflectionStorage:
             stats["avg_quality_score"] = avg_quality
 
         return stats
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
+        summary_dict: dict[str, Any] = {
+            "toolset": "reflection",
+            "statistics": self.get_statistics(),
+        }
+
+        # Add storage-specific data
+        summary_dict["storage"] = {
+            "outputs": {
+                output_id: {
+                    "output_id": output.output_id,
+                    "content": output.content,
+                    "cycle": output.cycle,
+                    "is_final": output.is_final,
+                    "quality_score": output.quality_score,
+                }
+                for output_id, output in self._outputs.items()
+            },
+            "critiques": {
+                critique_id: {
+                    "critique_id": critique.critique_id,
+                    "output_id": critique.output_id,
+                    "content": critique.content,
+                    "aspects": critique.aspects,
+                }
+                for critique_id, critique in self._critiques.items()
+            },
+        }
+
+        # Add metrics if available
+        if self._metrics:
+            summary_dict["usage_metrics"] = self._metrics.to_dict()
+
+        return summary_dict
 
     def clear(self) -> None:
         """Clear all outputs, critiques, and reset metrics."""

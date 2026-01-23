@@ -16,7 +16,6 @@ try:
 except ImportError:
     logfire = None
 
-from pydantic_ai_toolsets.evals.base import ResultCollector
 from pydantic_ai_toolsets.evals.config import EvaluationConfig, default_config
 from pydantic_ai_toolsets.evals.categories.multi_agent.compare_multi_agent import (
     compare_multi_agent_toolsets,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .types import MCTSNode
 
@@ -43,6 +43,14 @@ class MCTSStorageProtocol(Protocol):
     @nodes.setter
     def nodes(self, value: MCTSNode) -> None:
         """Add or update a node in the dictionary."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+        
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
         ...
 
 
@@ -165,6 +173,41 @@ class MCTSStorage:
 
         results.sort(key=lambda x: x[3], reverse=True)
         return results
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
+        summary_dict: dict[str, Any] = {
+            "toolset": "monte_carlo_reasoning",
+            "statistics": self.get_statistics(),
+        }
+
+        # Add storage-specific data
+        summary_dict["storage"] = {
+            "nodes": {
+                node_id: {
+                    "node_id": node.node_id,
+                    "content": node.content,
+                    "depth": node.depth,
+                    "parent_id": node.parent_id,
+                    "is_expanded": node.is_expanded,
+                    "is_terminal": node.is_terminal,
+                    "visits": node.visits,
+                    "wins": node.wins,
+                }
+                for node_id, node in self._nodes.items()
+            },
+            "iteration_count": self._iteration_count,
+        }
+
+        # Add metrics if available
+        if self._metrics:
+            summary_dict["usage_metrics"] = self._metrics.to_dict()
+
+        return summary_dict
 
     def clear(self) -> None:
         """Clear all nodes and reset metrics."""

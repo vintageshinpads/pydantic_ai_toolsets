@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .types import BeamCandidate, BeamStep
 
@@ -63,6 +63,14 @@ class BeamStorageProtocol(Protocol):
     @steps.setter
     def steps(self, value: BeamStep) -> None:
         """Add or update a step in the list."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+        
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
         ...
 
 
@@ -174,6 +182,45 @@ class BeamStorage:
             List of (step_index, beam_width) tuples.
         """
         return [(s.step_index, s.beam_width) for s in sorted(self._steps, key=lambda s: s.step_index)]
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
+        summary_dict: dict[str, Any] = {
+            "toolset": "beam_search_reasoning",
+            "statistics": self.get_statistics(),
+        }
+
+        # Add storage-specific data
+        summary_dict["storage"] = {
+            "candidates": {
+                candidate_id: {
+                    "candidate_id": candidate.candidate_id,
+                    "content": candidate.content,
+                    "depth": candidate.depth,
+                    "score": candidate.score,
+                    "is_terminal": candidate.is_terminal,
+                }
+                for candidate_id, candidate in self._candidates.items()
+            },
+            "steps": [
+                {
+                    "step_index": step.step_index,
+                    "beam_width": step.beam_width,
+                    "candidate_ids": step.candidate_ids,
+                }
+                for step in self._steps
+            ],
+        }
+
+        # Add metrics if available
+        if self._metrics:
+            summary_dict["usage_metrics"] = self._metrics.to_dict()
+
+        return summary_dict
 
     def clear(self) -> None:
         """Clear all candidates, steps, and reset metrics."""

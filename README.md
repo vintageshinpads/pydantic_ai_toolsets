@@ -324,11 +324,251 @@ pip install pydantic-ai-toolsets
 
 ## Quick Start
 
+### Basic Usage
+
+Each toolset can be used with or without storage. Here are examples for each category:
+
+#### Reasoning Toolsets
+
+**Chain of Thought (CoT):**
 ```python
 from pydantic_ai import Agent
-from pydantic_ai_toolsets import create_cot_toolset
+from pydantic_ai_toolsets import create_cot_toolset, CoTStorage, get_cot_system_prompt
 
-# Create an agent with Chain of Thought reasoning
+# Basic usage
 agent = Agent("openai:gpt-4", toolsets=[create_cot_toolset()])
 result = await agent.run("Solve this complex problem step by step")
+
+# With storage to access thoughts
+storage = CoTStorage()
+agent = Agent("openai:gpt-4", toolsets=[create_cot_toolset(storage)])
+result = await agent.run("Solve this problem")
+print(storage.thoughts)  # Access thoughts directly
+
+# With custom system prompt using decorator
+storage = CoTStorage()
+toolset = create_cot_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_cot_prompt() -> str:
+    """Add the chain of thoughts system prompt."""
+    return get_cot_system_prompt()
+
+result = await agent.run("Solve this problem step by step")
+```
+
+**Tree of Thought (ToT):**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_tot_toolset, ToTStorage, get_tot_system_prompt
+
+storage = ToTStorage()
+toolset = create_tot_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_tot_prompt() -> str:
+    """Add the tree of thoughts system prompt."""
+    return get_tot_system_prompt()
+
+result = await agent.run("Explore multiple approaches to solve this problem")
+print(storage.nodes)  # Access reasoning nodes
+```
+
+**Graph of Thought (GoT):**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_got_toolset, GoTStorage, get_got_system_prompt
+
+storage = GoTStorage()
+toolset = create_got_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_got_prompt() -> str:
+    """Add the graph of thoughts system prompt."""
+    return get_got_system_prompt()
+
+result = await agent.run("Solve this interconnected problem")
+```
+
+**Beam Search:**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_beam_toolset, BeamStorage, get_beam_system_prompt
+
+storage = BeamStorage()
+toolset = create_beam_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_beam_prompt() -> str:
+    """Add the beam search system prompt."""
+    return get_beam_system_prompt()
+
+result = await agent.run("Find the best solution exploring top-k paths")
+```
+
+**Monte Carlo Tree Search (MCTS):**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_mcts_toolset, MCTSStorage, get_mcts_system_prompt
+
+storage = MCTSStorage()
+toolset = create_mcts_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_mcts_prompt() -> str:
+    """Add the MCTS system prompt."""
+    return get_mcts_system_prompt()
+
+result = await agent.run("Make optimal decisions through exploration")
+```
+
+#### Reflection Toolsets
+
+**Reflection:**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_reflection_toolset, ReflectionStorage, get_reflection_system_prompt
+
+storage = ReflectionStorage()
+toolset = create_reflection_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_reflection_prompt() -> str:
+    """Add the reflection system prompt."""
+    return get_reflection_system_prompt(storage)
+
+result = await agent.run("Create and refine a high-quality solution")
+print(storage.outputs)  # Access all outputs and refinements
+```
+
+**Self-Refine:**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_self_refine_toolset, SelfRefineStorage, get_self_refine_system_prompt
+
+storage = SelfRefineStorage()
+toolset = create_self_refine_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_self_refine_prompt() -> str:
+    """Add the self-refine system prompt."""
+    return get_self_refine_system_prompt()
+
+result = await agent.run("Generate and iteratively improve this output")
+```
+
+**Self-Ask:**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_self_ask_toolset, SelfAskStorage, get_self_ask_system_prompt
+
+storage = SelfAskStorage()
+toolset = create_self_ask_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_self_ask_prompt() -> str:
+    """Add the self-ask system prompt."""
+    return get_self_ask_system_prompt(storage)
+
+result = await agent.run("Answer this complex question by breaking it down")
+```
+
+#### Multi-Agent Toolsets
+
+**Multi-Persona Analysis:**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_persona_toolset, PersonaStorage, get_persona_system_prompt
+
+storage = PersonaStorage()
+toolset = create_persona_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_persona_prompt() -> str:
+    """Add the multi-persona analysis system prompt."""
+    return get_persona_system_prompt()
+
+result = await agent.run("Analyze this problem from multiple expert perspectives")
+print(storage.session)  # Access persona session state
+```
+
+**Multi-Persona Debate:**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_persona_debate_toolset, PersonaDebateStorage, get_persona_debate_system_prompt
+
+storage = PersonaDebateStorage()
+toolset = create_persona_debate_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_persona_debate_prompt() -> str:
+    """Add the persona debate system prompt."""
+    return get_persona_debate_system_prompt(storage)
+
+result = await agent.run("Debate: Should we adopt microservices?")
+print(storage.session)  # Access debate state
+```
+
+#### Utility Toolsets
+
+**To-Do:**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_todo_toolset, TodoStorage, get_todo_system_prompt
+
+storage = TodoStorage()
+toolset = create_todo_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_todo_prompt() -> str:
+    """Add the todo system prompt."""
+    return get_todo_system_prompt()
+
+result = await agent.run("Manage these tasks: research, write, review")
+print(storage.todos)  # Access task list
+```
+
+**Search (requires Firecrawl):**
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_search_toolset, SearchStorage, get_search_system_prompt
+
+storage = SearchStorage()
+toolset = create_search_toolset(storage)
+agent = Agent("openai:gpt-4", toolsets=[toolset])
+
+@agent.instructions
+async def add_search_prompt() -> str:
+    """Add the search system prompt."""
+    return get_search_system_prompt()
+
+result = await agent.run("Search for recent developments in AI")
+```
+
+### Usage Tracking
+
+All storage classes support usage tracking:
+
+```python
+from pydantic_ai_toolsets import CoTStorage
+
+# Enable usage tracking
+storage = CoTStorage(track_usage=True)
+agent = Agent("openai:gpt-4", toolsets=[create_cot_toolset(storage)])
+result = await agent.run("Solve this problem")
+
+# Check token usage
+print(storage.metrics.total_tokens())
+print(storage.metrics.total_requests())
 ```

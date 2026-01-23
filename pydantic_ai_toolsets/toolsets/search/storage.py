@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .types import ExtractedContent, SearchResult
 
@@ -62,6 +62,14 @@ class SearchStorageProtocol(Protocol):
     @extracted_contents.setter
     def extracted_contents(self, value: ExtractedContent) -> None:
         """Add or update an extracted content in the dictionary."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+        
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
         ...
 
 
@@ -155,6 +163,47 @@ class SearchStorage:
             "unique_urls": unique_urls,
             "total_extracted_chars": total_extracted_chars,
         }
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
+        summary_dict: dict[str, Any] = {
+            "toolset": "search",
+            "statistics": self.get_statistics(),
+        }
+
+        # Add storage-specific data
+        summary_dict["storage"] = {
+            "search_results": {
+                result_id: {
+                    "result_id": result.result_id,
+                    "query": result.query,
+                    "title": result.title,
+                    "url": result.url,
+                    "description": result.description,
+                    "timestamp": result.timestamp,
+                }
+                for result_id, result in self._search_results.items()
+            },
+            "extracted_contents": {
+                content_id: {
+                    "content_id": content.content_id,
+                    "url": content.url,
+                    "content": content.content,
+                    "output_format": content.output_format.value if hasattr(content.output_format, "value") else str(content.output_format),
+                }
+                for content_id, content in self._extracted_contents.items()
+            },
+        }
+
+        # Add metrics if available
+        if self._metrics:
+            summary_dict["usage_metrics"] = self._metrics.to_dict()
+
+        return summary_dict
 
     def clear(self) -> None:
         """Clear all search results, extracted contents, and reset metrics."""

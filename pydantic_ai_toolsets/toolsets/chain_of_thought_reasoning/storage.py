@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .types import Thought
 
@@ -43,6 +43,14 @@ class CoTStorageProtocol(Protocol):
     @thoughts.setter
     def thoughts(self, value: Thought) -> None:
         """Append a single thought to the list."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+        
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
         ...
 
 
@@ -131,6 +139,39 @@ class CoTStorage:
             "branches": branches,
             "final_thoughts": final,
         }
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
+        summary_dict: dict[str, Any] = {
+            "toolset": "chain_of_thought_reasoning",
+            "statistics": self.get_statistics(),
+        }
+
+        # Add storage-specific data
+        summary_dict["storage"] = {
+            "thoughts": [
+                {
+                    "thought_number": thought.thought_number,
+                    "thought": thought.thought,
+                    "is_revision": thought.is_revision,
+                    "revises_thought": thought.revises_thought,
+                    "branch_id": thought.branch_id,
+                    "branch_from_thought": thought.branch_from_thought,
+                    "next_thought_needed": thought.next_thought_needed,
+                }
+                for thought in self._thoughts
+            ],
+        }
+
+        # Add metrics if available
+        if self._metrics:
+            summary_dict["usage_metrics"] = self._metrics.to_dict()
+
+        return summary_dict
 
     def clear(self) -> None:
         """Clear all thoughts and reset metrics."""

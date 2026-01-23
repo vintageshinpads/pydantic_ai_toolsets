@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from .types import GraphEdge, GraphNode, NodeEvaluation
 
@@ -81,6 +81,14 @@ class GoTStorageProtocol(Protocol):
     @evaluations.setter
     def evaluations(self, value: NodeEvaluation) -> None:
         """Add or update a node evaluation in the dictionary."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+        
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
         ...
 
 
@@ -220,6 +228,55 @@ class GoTStorage:
         avg_degree = (2 * n_edges) / n_nodes if n_nodes > 0 else 0.0
 
         return {"density": density, "avg_degree": avg_degree}
+
+    def summary(self) -> dict[str, Any]:
+        """Get comprehensive JSON summary of storage state and metrics.
+
+        Returns:
+            Dictionary containing storage state, statistics, and usage metrics.
+        """
+        summary_dict: dict[str, Any] = {
+            "toolset": "graph_of_thought_reasoning",
+            "statistics": self.get_statistics(),
+        }
+
+        # Add storage-specific data
+        summary_dict["storage"] = {
+            "nodes": {
+                node_id: {
+                    "node_id": node.node_id,
+                    "content": node.content,
+                    "status": node.status,
+                    "is_solution": node.is_solution,
+                    "aggregated_from": node.aggregated_from,
+                    "refinement_count": node.refinement_count,
+                }
+                for node_id, node in self._nodes.items()
+            },
+            "edges": {
+                edge_id: {
+                    "edge_id": edge.edge_id,
+                    "source_id": edge.source_id,
+                    "target_id": edge.target_id,
+                    "edge_type": edge.edge_type,
+                }
+                for edge_id, edge in self._edges.items()
+            },
+            "evaluations": {
+                node_id: {
+                    "node_id": eval.node_id,
+                    "score": eval.score,
+                    "reasoning": eval.reasoning,
+                }
+                for node_id, eval in self._evaluations.items()
+            },
+        }
+
+        # Add metrics if available
+        if self._metrics:
+            summary_dict["usage_metrics"] = self._metrics.to_dict()
+
+        return summary_dict
 
     def clear(self) -> None:
         """Clear all nodes, edges, evaluations, and reset metrics."""
