@@ -29,6 +29,6 @@ packages = ["pydantic_ai_toolsets"]
 [project.optional-dependencies]
 docs = [
     "sphinx>=9.1.0",
-    "sphinx-rtd-theme>=3.1.0",
+    "sphinx-conestack-theme>=1.1.0",
     "myst-parser>=5.0.0",
 ]

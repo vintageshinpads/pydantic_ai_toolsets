@@ -5,9 +5,60 @@
 
 import os
 import sys
+import re
 
 # Add project root to path for autodoc
 sys.path.insert(0, os.path.abspath("../../"))
+
+
+def convert_markdown_code_blocks(app, what, name, obj, options, lines):
+    """Convert markdown-style code blocks (```python) to reStructuredText format."""
+    if not lines:
+        return
+    
+    new_lines = []
+    in_code_block = False
+    code_language = None
+    code_content = []
+    
+    for line in lines:
+        # Check for markdown code block start (```language or ```)
+        match_start = re.match(r'^\s*```(\w+)?\s*$', line)
+        if match_start and not in_code_block:
+            # Start of code block
+            in_code_block = True
+            code_language = match_start.group(1) or 'python'
+            continue
+        
+        # Check for markdown code block end (```)
+        if in_code_block and re.match(r'^\s*```\s*$', line):
+            # End of code block - convert to reStructuredText
+            new_lines.append('')
+            new_lines.append(f'.. code-block:: {code_language or "python"}')
+            new_lines.append('')
+            for code_line in code_content:
+                new_lines.append('   ' + code_line)
+            new_lines.append('')
+            code_content = []
+            in_code_block = False
+            code_language = None
+            continue
+        
+        if in_code_block:
+            code_content.append(line)
+        else:
+            new_lines.append(line)
+    
+    # Handle unclosed code block (shouldn't happen, but be safe)
+    if in_code_block:
+        new_lines.append('')
+        new_lines.append(f'.. code-block:: {code_language or "python"}')
+        new_lines.append('')
+        for code_line in code_content:
+            new_lines.append('   ' + code_line)
+        new_lines.append('')
+    
+    lines[:] = new_lines
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
@@ -34,6 +85,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "sphinx.ext.intersphinx",
     "sphinx.ext.autosummary",
+    "sphinx.ext.autosectionlabel",
     "myst_parser",
 ]
 
@@ -54,7 +106,7 @@ napoleon_numpy_docstring = True
 napoleon_include_init_with_doc = False
 napoleon_include_private_with_doc = False
 napoleon_include_special_with_doc = True
-napoleon_use_admonition_for_examples = False
+napoleon_use_admonition_for_examples = True  # Enable for better code block rendering
 napoleon_use_admonition_for_notes = False
 napoleon_use_admonition_for_references = False
 napoleon_use_ivar = False
@@ -63,6 +115,7 @@ napoleon_use_rtype = True
 napoleon_preprocess_types = False
 napoleon_type_aliases = None
 napoleon_attr_annotations = True
+napoleon_convert_quotes = True  # Convert quotes for better compatibility
 
 # Autodoc settings
 autodoc_default_options = {
@@ -112,17 +165,33 @@ myst_substitutions = {}
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
-html_theme = "sphinx_rtd_theme"
+html_theme = "conestack"
 
 # Only include _static if it exists
 static_path = os.path.join(os.path.dirname(__file__), '_static')
 html_static_path = ['_static'] if os.path.exists(static_path) else []
 
-# Theme options
+# Conestack theme options
+# See https://conestack.github.io/sphinx-conestack-theme for full options
 html_theme_options = {
-    'collapse_navigation': False,
-    'sticky_navigation': True,
-    'navigation_depth': 4,
-    'includehidden': True,
-    'titles_only': False,
+    # Add theme-specific options here if needed
+    # The theme will use sensible defaults
 }
+
+# Pygments style for code highlighting
+pygments_style = 'default'
+pygments_dark_style = 'monokai'
+
+# Code block options
+highlight_language = 'python3'
+
+# Setup function to register custom processors
+def setup(app):
+    """Setup function for Sphinx."""
+    # Connect the markdown code block converter to autodoc
+    app.connect('autodoc-process-docstring', convert_markdown_code_blocks)
+    return {
+        'version': '0.1',
+        'parallel_read_safe': True,
+        'parallel_write_safe': True,
+    }
