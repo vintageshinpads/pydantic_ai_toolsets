@@ -1692,3 +1692,16 @@ Evaluation results include:
 - **Toolset Comparison**: Side-by-side comparison when running multiple toolsets
 
 Results are organized by category and toolset, making it easy to compare performance across different approaches.
+
+---
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+**Key Points:**
+- ✅ Free to use and modify for personal or commercial purposes
+- ✅ Author acknowledgment required (copyright notice must be included)
+- ✅ Credit to [pydantic-ai-todo](https://github.com/vstorm-co/pydantic-ai-todo) - this project extends their architectural patterns
+
+The MIT License allows you to use, modify, distribute, and sell this software, as long as you include the original copyright notice and license text. This ensures the author is properly acknowledged while giving you maximum freedom to use the software.

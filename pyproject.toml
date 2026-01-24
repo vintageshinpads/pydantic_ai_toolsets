@@ -7,9 +7,10 @@ name = "pydantic-ai-toolsets"
 authors = [
     {name = "Shreyans Maini", email = "shreyansmaini@gmail.com"}
 ]
-version = "0.2.3"
+version = "0.2.4"
 description = "Combine or use individual toolsets to give super powers to your Pydantic AI agents."
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.12"
 dependencies = [
     "firecrawl>=4.13.1",
