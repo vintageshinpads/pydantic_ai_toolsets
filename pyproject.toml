@@ -7,7 +7,7 @@ name = "pydantic-ai-toolsets"
 authors = [
     {name = "Shreyans Maini", email = "shreyansmaini@gmail.com"}
 ]
-version = "0.2.0"
+version = "0.2.1"
 description = "Combine or use individual toolsets to give super powers to your Pydantic AI agents."
 readme = "README.md"
 requires-python = ">=3.12"
