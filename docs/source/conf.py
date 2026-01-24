@@ -74,6 +74,11 @@ autodoc_default_options = {
     'show-inheritance': True,
 }
 
+# Suppress some warnings
+suppress_warnings = [
+    'autosectionlabel.*',  # Suppress autosectionlabel warnings
+]
+
 autodoc_mock_imports = []
 
 # Intersphinx mapping for external documentation
@@ -87,6 +92,7 @@ intersphinx_mapping = {
 autosummary_generate = True
 
 # MyST Parser settings
+# Note: linkify requires linkify-it-py package, removed to avoid dependency issues
 myst_enable_extensions = [
     "colon_fence",
     "deflist",
@@ -94,7 +100,6 @@ myst_enable_extensions = [
     "fieldlist",
     "html_admonition",
     "html_image",
-    "linkify",
     "replacements",
     "smartquotes",
     "strikethrough",
@@ -109,7 +114,9 @@ myst_substitutions = {}
 
 html_theme = "sphinx_rtd_theme"
 
-html_static_path = ['_static']
+# Only include _static if it exists
+static_path = os.path.join(os.path.dirname(__file__), '_static')
+html_static_path = ['_static'] if os.path.exists(static_path) else []
 
 # Theme options
 html_theme_options = {

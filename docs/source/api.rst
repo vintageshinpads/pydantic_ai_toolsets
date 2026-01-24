@@ -21,6 +21,7 @@ Chain of Thought Reasoning
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Tree of Thought Reasoning
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -29,6 +30,7 @@ Tree of Thought Reasoning
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Graph of Thought Reasoning
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -37,6 +39,7 @@ Graph of Thought Reasoning
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Beam Search Reasoning
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -45,6 +48,7 @@ Beam Search Reasoning
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Monte Carlo Tree Search Reasoning
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -53,6 +57,7 @@ Monte Carlo Tree Search Reasoning
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Reflection & Refinement Toolsets
 ---------------------------------
@@ -64,6 +69,7 @@ Reflection
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Self-Refine
 ~~~~~~~~~~~
@@ -72,6 +78,7 @@ Self-Refine
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Self-Ask
 ~~~~~~~~
@@ -80,6 +87,7 @@ Self-Ask
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Multi-Agent Toolsets
 --------------------
@@ -91,6 +99,7 @@ Multi-Persona Analysis
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Multi-Persona Debate
 ~~~~~~~~~~~~~~~~~~~~~
@@ -99,6 +108,7 @@ Multi-Persona Debate
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Utility Toolsets
 ----------------
@@ -110,6 +120,7 @@ Search
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Todo
 ~~~~
@@ -118,6 +129,7 @@ Todo
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Meta-Orchestrator
 -----------------
@@ -126,6 +138,7 @@ Meta-Orchestrator
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 Shared Utilities
 ----------------
@@ -134,18 +147,22 @@ Shared Utilities
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 .. automodule:: pydantic_ai_toolsets.toolsets._shared.linking
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 .. automodule:: pydantic_ai_toolsets.toolsets._shared.metrics
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
 
 .. automodule:: pydantic_ai_toolsets.toolsets._shared.system_prompts
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index:
