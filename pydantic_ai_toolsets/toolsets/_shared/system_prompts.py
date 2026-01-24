@@ -256,26 +256,37 @@ def generate_search_combination_prompt(
     # Get standalone prompt for reference (search doesn't use storage)
     base_prompt = get_search_system_prompt()
 
-    prompt = f"""## Web Search (Stage {position + 1} of {len(other_toolsets) + 1})
+    prompt = f"""## Web Search, News Search, and Image Search (Stage {position + 1} of {len(other_toolsets) + 1})
 
-You have access to tools for searching the web and extracting content:
+You have access to tools for searching the web, news, and images, and extracting content:
 - `{prefix}search_web`: Search the web for information using Firecrawl
-- `{prefix}extract_web_content`: Extract main content from webpages using Trafilatura
+- `{prefix}search_news`: Search for news articles using Firecrawl (supports time filtering)
+- `{prefix}search_images`: Search for images using Firecrawl (supports resolution filtering)
+- `{prefix}extract_web_content`: Extract main content from webpages using Trafilatura (works with web and news results only)
 
-### When to Use Web Search
+### When to Use Each Search Type
 
-Use these tools in these scenarios:
+**Web Search (`{prefix}search_web`):**
 1. Finding current information on the web
 2. Researching topics that require up-to-date data
-3. Extracting readable content from webpages
-4. Gathering information from multiple sources
-5. Verifying facts or finding authoritative sources
-6. Discovering recent developments or news
+3. Gathering information from multiple sources
+4. Verifying facts or finding authoritative sources
+
+**News Search (`{prefix}search_news`):**
+1. Finding recent news articles and developments
+2. Searching for time-specific news (use time_filter: PAST_HOUR, PAST_DAY, PAST_WEEK, PAST_MONTH, PAST_YEAR, or CUSTOM)
+3. Getting news from specific date ranges
+4. When you need news-focused results rather than general web results
+
+**Image Search (`{prefix}search_images`):**
+1. Finding images related to a topic
+2. Searching for high-resolution images (use exact_width/exact_height or min_width/min_height)
+3. Finding images of specific sizes
 
 **In this workflow context:**
 - Your search results will feed into subsequent reasoning stages
 - Focus on gathering comprehensive, relevant information
-- Extract content from the most authoritative sources
+- Extract content from the most authoritative sources (web and news only)
 
 ### Your Role in This Workflow
 
@@ -293,18 +304,25 @@ You are the **information gathering** stage. Your search results will be used by
 ### Key Principles
 
 - **Specific Queries**: Use specific, keyword-rich queries for better results
+- **Time Filtering**: Use `{prefix}search_news` with time_filter when you need recent news (e.g., "news from past week")
+- **Resolution Filtering**: Use `{prefix}search_images` with exact_width/exact_height for exact sizes or min_width/min_height for minimum sizes
 - **Relevant URLs**: Extract content from URLs that are most relevant to your task
 - **Format Choice**: Use markdown format if you need structured content, txt for simple text
 - **Efficiency**: Previously extracted content is stored and can be accessed without re-extraction
+- **Content Extraction**: Only web and news results support content extraction; image results cannot be extracted
 - **Workflow Integration**: Your results inform the next stage's reasoning process
 
 ### Workflow Process
 
-1. **Search**: Use `{prefix}search_web` with specific queries
+1. **Search**: Choose the appropriate search tool based on your needs
+   - `{prefix}search_web`: General web search
+   - `{prefix}search_news`: News articles (use time_filter for recent news)
+   - `{prefix}search_images`: Images (use resolution parameters for size filtering)
    - Provide specific, keyword-rich queries for better results
-   - Specify number of results needed (default: 10, max: 50)
-   - Results include titles, URLs, and descriptions
+   - Specify number of results needed (default: 5, max: 50)
+   - Results include titles, URLs, and descriptions (images also include dimensions)
 2. **Extract**: Use `{prefix}extract_web_content` for relevant URLs
+   - **Only works with web and news search results** (not image results)
    - Choose URLs from search results that are most relevant
    - Choose output format: 'txt' for plain text or 'markdown' for markdown
    - Previously extracted content is stored and can be accessed without re-extraction

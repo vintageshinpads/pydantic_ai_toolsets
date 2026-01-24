@@ -337,22 +337,73 @@ For combining toolsets, see [Best Practices for Combining Toolsets](#best-practi
 
 ### Search
 
-**What it does:** Provides web search capabilities using Firecrawl and content extraction using Trafilatura. Agents can search the web for current information and extract readable content from webpages.
+**What it does:** Provides web search, news search, and image search capabilities using Firecrawl, plus content extraction using Trafilatura. Agents can search the web, news articles, and images, and extract readable content from webpages and news articles.
 
 **Perfect for:**
 - Finding current information on the web
 - Researching topics that require up-to-date data
-- Extracting readable content from webpages
+- Searching for recent news articles with time filtering
+- Finding images with resolution filtering
+- Extracting readable content from webpages and news articles
 - Gathering information from multiple sources
 - Verifying facts or finding authoritative sources
 - Discovering recent developments or news
 
 **Key Features:**
 - Web search with Firecrawl integration
-- Content extraction with Trafilatura
+- News search with time-based filtering (past hour/day/week/month/year or custom date range)
+- Image search with resolution filtering (exact size or minimum size)
+- Content extraction with Trafilatura (works with web and news results only)
 - Multiple output formats (txt, markdown)
 - Search result and content caching
 - URL-based content extraction
+
+**Tools:**
+- `search_web`: General web search
+- `search_news`: News article search with optional time filtering
+- `search_images`: Image search with optional resolution filtering
+- `extract_web_content`: Extract content from webpages and news articles (not supported for images)
+
+**Example Usage:**
+
+```python
+from pydantic_ai import Agent
+from pydantic_ai_toolsets import create_search_toolset, SearchStorage
+
+storage = SearchStorage()
+agent = Agent("openai:gpt-4", toolsets=[create_search_toolset(storage)])
+
+# Web search
+result = await agent.run("Search the web for information about Python async programming")
+
+# News search with time filter (past week)
+result = await agent.run("Search for news about AI developments from the past week")
+
+# News search with custom date range
+result = await agent.run("Search for news about quantum computing from December 2024")
+
+# Image search with exact resolution (1920x1080)
+result = await agent.run("Search for 1920x1080 images of sunsets")
+
+# Image search with minimum resolution (at least 2560x1440)
+result = await agent.run("Search for high-resolution images (at least 2560x1440) of mountains")
+
+# Extract content from web or news results
+result = await agent.run("Extract content from the first search result URL")
+```
+
+**Time Filter Options for News Search:**
+- `PAST_HOUR`: News from the past hour
+- `PAST_DAY`: News from the past 24 hours
+- `PAST_WEEK`: News from the past week
+- `PAST_MONTH`: News from the past month
+- `PAST_YEAR`: News from the past year
+- `CUSTOM`: Custom date range (requires `custom_date_min` and `custom_date_max` in MM/DD/YYYY format)
+
+**Resolution Filtering for Image Search:**
+- Use `exact_width` and `exact_height` for exact size matching (e.g., 1920x1080)
+- Use `min_width` and `min_height` for minimum size filtering (e.g., at least 2560x1440)
+- Resolution operators are automatically appended to the query string
 
 ---
 

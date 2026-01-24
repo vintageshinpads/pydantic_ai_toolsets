@@ -296,6 +296,11 @@ class StorageInspector:
                     "query": result.query,
                     "title": result.title,
                     "url": result.url,
+                    "source_type": result.source_type.value if hasattr(result.source_type, "value") else str(result.source_type),
+                    "date": result.date,
+                    "image_url": result.image_url,
+                    "image_width": result.image_width,
+                    "image_height": result.image_height,
                 }
                 for result_id, result in storage.search_results.items()
             }

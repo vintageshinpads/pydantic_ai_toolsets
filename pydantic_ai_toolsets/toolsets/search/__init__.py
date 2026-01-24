@@ -22,6 +22,8 @@ Example:
 from .storage import SearchStorage, SearchStorageProtocol
 from .toolset import (
     EXTRACT_WEB_CONTENT_DESCRIPTION,
+    SEARCH_IMAGES_DESCRIPTION,
+    SEARCH_NEWS_DESCRIPTION,
     SEARCH_SYSTEM_PROMPT,
     SEARCH_TOOL_DESCRIPTION,
     SEARCH_WEB_DESCRIPTION,
@@ -32,8 +34,12 @@ from .types import (
     ExtractedContent,
     ExtractWebContentItem,
     OutputFormat,
+    SearchImagesItem,
+    SearchNewsItem,
     SearchResult,
+    SearchSource,
     SearchWebItem,
+    TimeFilter,
 )
 
 __all__ = [
@@ -45,7 +51,11 @@ __all__ = [
     "ExtractedContent",
     "OutputFormat",
     "SearchWebItem",
+    "SearchNewsItem",
+    "SearchImagesItem",
     "ExtractWebContentItem",
+    "SearchSource",
+    "TimeFilter",
     # Storage
     "SearchStorage",
     "SearchStorageProtocol",
@@ -53,6 +63,8 @@ __all__ = [
     "SEARCH_TOOL_DESCRIPTION",
     "SEARCH_SYSTEM_PROMPT",
     "SEARCH_WEB_DESCRIPTION",
+    "SEARCH_NEWS_DESCRIPTION",
+    "SEARCH_IMAGES_DESCRIPTION",
     "EXTRACT_WEB_CONTENT_DESCRIPTION",
 ]
 
