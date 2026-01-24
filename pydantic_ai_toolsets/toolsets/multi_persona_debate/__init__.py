@@ -96,4 +96,4 @@ __all__ = [
     "RESOLVE_DEBATE_DESCRIPTION",
 ]
 
-__version__ = "0.1.0"
+__version__ = "0.2.7"

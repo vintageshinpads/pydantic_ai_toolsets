@@ -81,4 +81,4 @@ __all__ = [
     "FIND_PATH_DESCRIPTION",
 ]
 
-__version__ = "0.1.0"
+__version__ = "0.2.7"
