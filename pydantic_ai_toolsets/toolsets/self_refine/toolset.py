@@ -350,12 +350,12 @@ def create_self_refine_toolset(
         outputs_with_feedback = {f.output_id for f in _storage.feedbacks.values()}
         unfeedback = [o for o in _storage.outputs.values() if o.output_id not in outputs_with_feedback and not o.is_final]
         if unfeedback:
-            return f"Use provide_feedback on [{unfeedback[0].output_id[:8]}...] to identify improvements."
+            return f"Use provide_feedback on [{unfeedback[0].output_id}] to identify improvements."
         # Find outputs with feedback that haven't been refined
         parent_ids = {o.parent_id for o in _storage.outputs.values() if o.parent_id}
         unrefined = [oid for oid in outputs_with_feedback if oid not in parent_ids]
         if unrefined:
-            return f"Use refine_output on [{unrefined[0][:8]}...] to address the feedback."
+            return f"Use refine_output on [{unrefined[0]}] to address the feedback."
         return "Continue refining or mark an output as final."
 
     @toolset.tool(description=READ_REFINEMENT_STATE_DESCRIPTION)
@@ -557,9 +557,9 @@ def create_self_refine_toolset(
         input_text = feedback.model_dump_json() if _metrics else ""
 
         if feedback.output_id not in _storage.outputs:
-            available = ", ".join([o.output_id[:8] for o in list(_storage.outputs.values())[:5]])
+            available = ", ".join([o.output_id for o in _storage.outputs.values()])
             return (
-                f"Error: Output '{feedback.output_id[:8]}...' not found. "
+                f"Error: Output '{feedback.output_id}' not found. "
                 f"Available: [{available}]. Call read_refinement_state."
             )
 
@@ -615,9 +615,9 @@ def create_self_refine_toolset(
         input_text = refine.model_dump_json() if _metrics else ""
 
         if refine.output_id not in _storage.outputs:
-            available = ", ".join([o.output_id[:8] for o in list(_storage.outputs.values())[:5]])
+            available = ", ".join([o.output_id for o in _storage.outputs.values()])
             return (
-                f"Error: Output '{refine.output_id[:8]}...' not found. "
+                f"Error: Output '{refine.output_id}' not found. "
                 f"Available: [{available}]. Call read_refinement_state."
             )
 

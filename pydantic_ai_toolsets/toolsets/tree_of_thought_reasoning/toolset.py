@@ -226,7 +226,7 @@ def create_tot_toolset(
                 status_icon = {"active": "●", "pruned": "✗", "merged": "→", "completed": "✓"}.get(
                     node.status, "○"
                 )
-                node_line = f"{indent}{status_icon} [{node.node_id[:8]}]"
+                node_line = f"{indent}{status_icon} [{node.node_id}]"
                 if node.branch_id:
                     node_line += f" [{node.branch_id}]"
                 if node.is_solution:
@@ -234,7 +234,7 @@ def create_tot_toolset(
                 if node.evaluation_score is not None:
                     node_line += f" ({node.evaluation_score:.0f})"
                 lines.append(node_line)
-                lines.append(f"{indent}  {node.content[:100]}{'...' if len(node.content) > 100 else ''}")
+                lines.append(f"{indent}  {node.content}")
 
                 children = [n for n in _storage.nodes.values() if n.parent_id == node.node_id]
                 for child in sorted(children, key=lambda n: n.node_id):
@@ -291,9 +291,9 @@ def create_tot_toolset(
                 if branch_id is None:
                     branch_id = parent.branch_id
             else:
-                available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
+                available = ", ".join([n.node_id for n in _storage.nodes.values()])
                 more = f" (+{len(_storage.nodes) - 5} more)" if len(_storage.nodes) > 5 else ""
-                return f"Error: Parent '{parent_id[:8]}...' not found. Available: [{available}{more}]. Call read_tree first."
+                return f"Error: Parent '{parent_id}' not found. Available: [{available}{more}]. Call read_tree first."
 
         new_node = ThoughtNode(
             node_id=node_id,
@@ -306,9 +306,9 @@ def create_tot_toolset(
         )
         _storage.nodes = new_node
 
-        parts = [f"Created [{node_id[:8]}]"]
+        parts = [f"Created [{node_id}]"]
         if parent_id:
-            parts.append(f"under [{parent_id[:8]}]")
+            parts.append(f"under [{parent_id}]")
         else:
             parts.append("(root)")
         if branch_id:
@@ -388,7 +388,7 @@ def create_tot_toolset(
     ) -> str:
         """Combine insights from multiple branches into a new merged node."""
         start_time = time.perf_counter()
-        input_text = f"{source_branch_ids} -> {merged_content[:50]}" if _metrics else ""
+        input_text = f"{source_branch_ids} -> {merged_content}" if _metrics else ""
 
         parent_id = None if parent_id in (None, "null", "") else parent_id
         branch_id = None if branch_id in (None, "null", "") else branch_id
@@ -426,7 +426,7 @@ def create_tot_toolset(
         )
         _storage.nodes = merged_node
 
-        result = f"Merged [{node_id[:8]}] from {source_branch_ids}"
+        result = f"Merged [{node_id}] from {source_branch_ids}"
         if is_solution:
             result += " ⭐"
 
@@ -462,10 +462,8 @@ def get_tot_system_prompt(storage: ToTStorageProtocol | None = None) -> str:
     if storage.evaluations:
         lines.append("")
         lines.append("Evaluations:")
-        for bid, ev in sorted(storage.evaluations.items())[:5]:
+        for bid, ev in sorted(storage.evaluations.items()):
             lines.append(f"- {bid}: {ev.score:.0f}/100 → {ev.recommendation}")
-        if len(storage.evaluations) > 5:
-            lines.append(f"  ... and {len(storage.evaluations) - 5} more")
 
     return "\n".join(lines)
 

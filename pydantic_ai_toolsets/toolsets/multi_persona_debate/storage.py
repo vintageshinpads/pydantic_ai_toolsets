@@ -416,9 +416,7 @@ class PersonaDebateStorage:
         if self._session:
             lines.append(f"  - Session: {self._session.status}, round {stats['current_round']}/{stats['max_rounds']}")
         if self._personas:
-            lines.append(f"  Personas: {', '.join(p.name for p in list(self._personas.values())[:3])}")
-            if len(self._personas) > 3:
-                lines.append(f"    ... and {len(self._personas) - 3} more")
+            lines.append(f"  Personas: {', '.join(p.name for p in self._personas.values())}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -430,22 +428,22 @@ class PersonaDebateStorage:
         linkable_items: list[dict[str, str]] = []
         # Add session
         if self._session:
-            description = f"Debate Session {self._session.session_id}: {self._session.problem[:100]}..." if len(self._session.problem) > 100 else f"Debate Session {self._session.session_id}: {self._session.problem}"
+            description = f"Debate Session {self._session.session_id}: {self._session.problem}"
             linkable_items.append({"id": self._session.session_id, "description": description})
         # Add personas
         for persona_id, persona in self._personas.items():
-            description = f"Persona {persona.name} ({persona.persona_type}): {persona.description[:100]}..." if len(persona.description) > 100 else f"Persona {persona.name} ({persona.persona_type}): {persona.description}"
+            description = f"Persona {persona.name} ({persona.persona_type}): {persona.description}"
             linkable_items.append({"id": persona_id, "description": description})
         # Add positions
         for position_id, position in self._positions.items():
-            description = f"Position from {position.persona_id} (round {position.round_number}): {position.content[:100]}..." if len(position.content) > 100 else f"Position from {position.persona_id} (round {position.round_number}): {position.content}"
+            description = f"Position from {position.persona_id} (round {position.round_number}): {position.content}"
             linkable_items.append({"id": position_id, "description": description})
         # Add critiques
         for critique_id, critique in self._critiques.items():
-            description = f"Critique from {critique.persona_id} (round {critique.round_number}): {critique.content[:100]}..." if len(critique.content) > 100 else f"Critique from {critique.persona_id} (round {critique.round_number}): {critique.content}"
+            description = f"Critique from {critique.persona_id} (round {critique.round_number}): {critique.content}"
             linkable_items.append({"id": critique_id, "description": description})
         # Add agreements
         for agreement_id, agreement in self._agreements.items():
-            description = f"Agreement between {', '.join(agreement.persona_ids)} (round {agreement.round_number}): {agreement.content[:100]}..." if len(agreement.content) > 100 else f"Agreement between {', '.join(agreement.persona_ids)} (round {agreement.round_number}): {agreement.content}"
+            description = f"Agreement between {', '.join(agreement.persona_ids)} (round {agreement.round_number}): {agreement.content}"
             linkable_items.append({"id": agreement_id, "description": description})
         return linkable_items

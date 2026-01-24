@@ -468,7 +468,7 @@ def create_persona_debate_toolset(
         current_positions = [p for p in _storage.positions.values() if p.round_number == session.current_round]
         uncritiqued = [p for p in current_positions if p.position_id not in positions_with_critiques]
         if uncritiqued:
-            return f"Use critique_position to challenge [{uncritiqued[0].position_id[:8]}...]."
+            return f"Use critique_position to challenge [{uncritiqued[0].position_id}]."
         return "Use propose_position for rebuttal, agree_with_position, or resolve_persona_debate."
 
     def _read_debate_state() -> str:
@@ -495,11 +495,11 @@ def create_persona_debate_toolset(
             lines.append(f"Personas ({len(_storage.personas)}):")
             for persona in _storage.personas.values():
                 lines.append(
-                    f"  [{persona.persona_id[:8]}...] {persona.name} ({persona.persona_type})"
+                    f"  [{persona.persona_id}] {persona.name} ({persona.persona_type})"
                 )
                 if persona.expertise_areas:
                     lines.append(f"    Expertise: {', '.join(persona.expertise_areas)}")
-                lines.append(f"    {persona.description[:100]}...")
+                lines.append(f"    {persona.description}")
             lines.append("")
 
         # Display positions by round
@@ -518,7 +518,7 @@ def create_persona_debate_toolset(
                     persona = _storage.personas.get(position.persona_id)
                     persona_name = persona.name if persona else position.persona_id
                     parent_str = (
-                        f" (defends [{position.parent_position_id[:8]}...])"
+                        f" (defends [{position.parent_position_id}])"
                         if position.parent_position_id
                         else ""
                     )
@@ -529,12 +529,12 @@ def create_persona_debate_toolset(
                     )
                     lines.append(
                         f"    Position ID: {position.position_id} | "
-                        f"[{position.position_id[:8]}...] {persona_name}{parent_str}{evidence_str}"
+                        f"{position.position_id} {persona_name}{parent_str}{evidence_str}"
                     )
-                    lines.append(f"      {position.content[:150]}...")
+                    lines.append(f"      {position.content}")
                     if position.critiques_addressed:
                         lines.append(
-                            f"      Addresses critiques: {', '.join([c[:8] + '...' for c in position.critiques_addressed])}"
+                            f"      Addresses critiques: {', '.join(position.critiques_addressed)}"
                         )
                 lines.append("")
 
@@ -555,17 +555,17 @@ def create_persona_debate_toolset(
                     persona_name = persona.name if persona else critique.persona_id
                     target = _storage.positions.get(critique.target_position_id)
                     target_ref = (
-                        f"[{critique.target_position_id[:8]}...]"
+                        f"[{critique.target_position_id}]"
                         if target
-                        else f"[{critique.target_position_id[:8]}...] (missing)"
+                        else f"[{critique.target_position_id}] (missing)"
                     )
                     lines.append(
-                        f"    [{critique.critique_id[:8]}...] {persona_name} critiques {target_ref}"
+                        f"    [{critique.critique_id}] {persona_name} critiques {target_ref}"
                     )
-                    lines.append(f"      {critique.content[:150]}...")
+                    lines.append(f"      {critique.content}")
                     if critique.specific_points:
                         lines.append("      Points:")
-                        for point in critique.specific_points[:3]:  # Show first 3
+                        for point in critique.specific_points:
                             lines.append(f"        - {point}")
                 lines.append("")
 
@@ -586,18 +586,18 @@ def create_persona_debate_toolset(
                     persona_name = persona.name if persona else agreement.persona_id
                     target = _storage.positions.get(agreement.target_position_id)
                     target_ref = (
-                        f"[{agreement.target_position_id[:8]}...]"
+                        f"[{agreement.target_position_id}]"
                         if target
-                        else f"[{agreement.target_position_id[:8]}...] (missing)"
+                        else f"[{agreement.target_position_id}] (missing)"
                     )
                     lines.append(
-                        f"    [{agreement.agreement_id[:8]}...] "
+                        f"    [{agreement.agreement_id}] "
                         f"{persona_name} agrees with {target_ref}"
                     )
-                    lines.append(f"      {agreement.content[:150]}...")
+                    lines.append(f"      {agreement.content}")
                     if agreement.reasoning:
                         lines.append("      Reasoning:")
-                        for reason in agreement.reasoning[:3]:  # Show first 3
+                        for reason in agreement.reasoning:
                             lines.append(f"        - {reason}")
                 lines.append("")
 
@@ -812,7 +812,7 @@ def create_persona_debate_toolset(
 
         persona = _storage.personas[position.persona_id]
         result = (
-            f"Position [{position_id[:8]}...] proposed by {persona.name} "
+            f"Position [{position_id}] proposed by {persona.name} "
             f"in round {session.current_round}"
         )
 
@@ -895,8 +895,8 @@ def create_persona_debate_toolset(
 
         persona = _storage.personas[critique.persona_id]
         result = (
-            f"Critique [{critique_id[:8]}...] created by {persona.name} "
-            f"targeting position [{critique.target_position_id[:8]}...] "
+            f"Critique [{critique_id}] created by {persona.name} "
+            f"targeting position [{critique.target_position_id}] "
             f"in round {session.current_round}"
         )
 
@@ -974,8 +974,8 @@ def create_persona_debate_toolset(
         target_persona = _storage.personas.get(target.persona_id)
         target_name = target_persona.name if target_persona else target.persona_id
         result = (
-            f"Agreement [{agreement_id[:8]}...] created by {persona.name} "
-            f"agreeing with {target_name}'s position [{agreement.target_position_id[:8]}...] "
+            f"Agreement [{agreement_id}] created by {persona.name} "
+            f"agreeing with {target_name}'s position [{agreement.target_position_id}] "
             f"in round {session.current_round}"
         )
 
@@ -1078,7 +1078,7 @@ def create_persona_debate_toolset(
             else "strengthening the position"
         )
         result = (
-            f"Position [{position_id[:8]}...] defended by {persona.name} "
+            f"Position [{position_id}] defended by {persona.name} "
             f"in round {new_position.round_number}, {critiques_str}"
         )
 
@@ -1167,16 +1167,15 @@ def create_persona_debate_toolset(
                     f"Your expertise: {', '.join(persona.expertise_areas) if persona.expertise_areas else 'General'}\n"
                     f"Your perspective: {persona.description}\n\n"
                     f"**CRITICAL**: All available position IDs are: {position_ids_str}\n"
-                    "You MUST use the FULL position_id (not truncated) when calling tools.\n"
-                    "The debate state above shows positions with format 'Position ID: <full_id> | [<truncated>...]' - use the FULL ID.\n\n"
+                    "Use these exact position IDs when calling tools.\n\n"
                     "Review the debate and participate by:\n"
-                    f"- Using critique_position with persona_id='{persona_id}' and target_position_id='<FULL_POSITION_ID>' to critique positions you disagree with\n"
-                    f"- Using agree_with_position with persona_id='{persona_id}' and target_position_id='<FULL_POSITION_ID>' to agree with positions you support\n"
-                    f"- Using defend_position with persona_id='{persona_id}' and position_id='<FULL_POSITION_ID>' to defend your own positions against critiques\n\n"
-                    f"**CRITICAL**: Always use persona_id='{persona_id}' and the FULL position_id (not truncated) in all tool calls!"
+                    f"- Using critique_position with persona_id='{persona_id}' and target_position_id='<POSITION_ID>' to critique positions you disagree with\n"
+                    f"- Using agree_with_position with persona_id='{persona_id}' and target_position_id='<POSITION_ID>' to agree with positions you support\n"
+                    f"- Using defend_position with persona_id='{persona_id}' and position_id='<POSITION_ID>' to defend your own positions against critiques\n\n"
+                    f"**CRITICAL**: Always use persona_id='{persona_id}' and the exact position_id shown above in all tool calls!"
                 )
                 result = await agent.run(prompt)
-                results.append(f"{persona.name} round {round_num}: {str(result)[:200]}...")
+                results.append(f"{persona.name} round {round_num}: {str(result)}")
             except Exception as e:
                 results.append(f"{persona.name} round {round_num}: Error - {e}")
 

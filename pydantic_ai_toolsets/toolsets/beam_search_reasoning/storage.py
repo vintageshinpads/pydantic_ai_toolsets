@@ -296,7 +296,7 @@ class BeamStorage:
             lines.append(f"  - Best score: {stats['best_score']}")
         if self._candidates:
             best_candidate = max(self._candidates.values(), key=lambda c: c.score if c.score is not None else float('-inf'))
-            lines.append(f"  Best candidate: {best_candidate.content[:100]}..." if len(best_candidate.content) > 100 else f"  Best candidate: {best_candidate.content}")
+            lines.append(f"  Best candidate: {best_candidate.content}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -308,7 +308,7 @@ class BeamStorage:
         linkable_items: list[dict[str, str]] = []
         # Add candidates
         for candidate_id, candidate in self._candidates.items():
-            description = f"Candidate {candidate_id} (depth {candidate.depth}): {candidate.content[:100]}..." if len(candidate.content) > 100 else f"Candidate {candidate_id} (depth {candidate.depth}): {candidate.content}"
+            description = f"Candidate {candidate_id} (depth {candidate.depth}): {candidate.content}"
             if candidate.score is not None:
                 description += f" [score={candidate.score}]"
             linkable_items.append({"id": candidate_id, "description": description})

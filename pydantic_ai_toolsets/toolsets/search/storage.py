@@ -284,7 +284,7 @@ class SearchStorage:
             lines.append(f"  - {stats['unique_urls']} unique URLs")
         if self._search_results:
             latest_result = list(self._search_results.values())[-1]
-            lines.append(f"  Latest result: {latest_result.title[:100]}..." if len(latest_result.title) > 100 else f"  Latest result: {latest_result.title}")
+            lines.append(f"  Latest result: {latest_result.title}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -296,10 +296,10 @@ class SearchStorage:
         linkable_items: list[dict[str, str]] = []
         # Add search results
         for result_id, result in self._search_results.items():
-            description = f"Search result: {result.title[:100]}..." if len(result.title) > 100 else f"Search result: {result.title}"
+            description = f"Search result: {result.title}"
             linkable_items.append({"id": result_id, "description": description})
         # Add extracted contents
         for content_id, content in self._extracted_contents.items():
-            description = f"Extracted content from {content.url}: {content.content[:100]}..." if len(content.content) > 100 else f"Extracted content from {content.url}: {content.content}"
+            description = f"Extracted content from {content.url}: {content.content}"
             linkable_items.append({"id": content_id, "description": description})
         return linkable_items

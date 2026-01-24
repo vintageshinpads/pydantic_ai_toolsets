@@ -309,13 +309,13 @@ def create_reflection_toolset(
         outputs_with_critiques = {c.output_id for c in _storage.critiques.values()}
         uncritiqued = [o for o in _storage.outputs.values() if o.output_id not in outputs_with_critiques and not o.is_final]
         if uncritiqued:
-            return f"Use critique_output on [{uncritiqued[0].output_id[:8]}...] to identify improvements."
+            return f"Use critique_output on [{uncritiqued[0].output_id}] to identify improvements."
         # Find critiqued outputs that haven't been refined
         critiqued_ids = {c.output_id for c in _storage.critiques.values()}
         parent_ids = {o.parent_id for o in _storage.outputs.values() if o.parent_id}
         unrefined = [oid for oid in critiqued_ids if oid not in parent_ids]
         if unrefined:
-            return f"Use refine_output on [{unrefined[0][:8]}...] to address the critique."
+            return f"Use refine_output on [{unrefined[0]}] to address the critique."
         return "Continue refining or mark an output as final."
 
     @toolset.tool(description=READ_REFLECTION_DESCRIPTION)
@@ -467,9 +467,9 @@ def create_reflection_toolset(
         input_text = critique.model_dump_json() if _metrics else ""
 
         if critique.output_id not in _storage.outputs:
-            available = ", ".join([o.output_id[:8] for o in list(_storage.outputs.values())[:5]])
+            available = ", ".join([o.output_id for o in _storage.outputs.values()])
             return (
-                f"Error: Output '{critique.output_id[:8]}...' not found. "
+                f"Error: Output '{critique.output_id}' not found. "
                 f"Available: [{available}]. Call read_reflection."
             )
 
@@ -507,9 +507,9 @@ def create_reflection_toolset(
         input_text = refine.model_dump_json() if _metrics else ""
 
         if refine.output_id not in _storage.outputs:
-            available = ", ".join([o.output_id[:8] for o in list(_storage.outputs.values())[:5]])
+            available = ", ".join([o.output_id for o in _storage.outputs.values()])
             return (
-                f"Error: Output '{refine.output_id[:8]}...' not found. "
+                f"Error: Output '{refine.output_id}' not found. "
                 f"Available: [{available}]. Call read_reflection."
             )
 

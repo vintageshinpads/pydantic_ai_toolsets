@@ -249,7 +249,7 @@ class CoTStorage:
         if stats["final_thoughts"] > 0:
             lines.append(f"  - {stats['final_thoughts']} final thoughts")
         if self._thoughts:
-            lines.append(f"  Latest: {self._thoughts[-1].thought[:100]}..." if len(self._thoughts[-1].thought) > 100 else f"  Latest: {self._thoughts[-1].thought}")
+            lines.append(f"  Latest: {self._thoughts[-1].thought}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -261,6 +261,6 @@ class CoTStorage:
         linkable_items: list[dict[str, str]] = []
         for thought in self._thoughts:
             item_id = str(thought.thought_number)
-            description = f"Thought #{thought.thought_number}: {thought.thought[:100]}..." if len(thought.thought) > 100 else f"Thought #{thought.thought_number}: {thought.thought}"
+            description = f"Thought #{thought.thought_number}: {thought.thought}"
             linkable_items.append({"id": item_id, "description": description})
         return linkable_items

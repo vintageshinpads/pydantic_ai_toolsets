@@ -287,7 +287,7 @@ class SelfRefineStorage:
             lines.append(f"  - Max iteration: {stats['max_iteration']}")
         if self._outputs:
             latest_output = list(self._outputs.values())[-1]
-            lines.append(f"  Latest output: {latest_output.content[:100]}..." if len(latest_output.content) > 100 else f"  Latest output: {latest_output.content}")
+            lines.append(f"  Latest output: {latest_output.content}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -299,12 +299,12 @@ class SelfRefineStorage:
         linkable_items: list[dict[str, str]] = []
         # Add outputs
         for output_id, output in self._outputs.items():
-            description = f"Output {output_id} (iteration {output.iteration}): {output.content[:100]}..." if len(output.content) > 100 else f"Output {output_id} (iteration {output.iteration}): {output.content}"
+            description = f"Output {output_id} (iteration {output.iteration}): {output.content}"
             if output.is_final:
                 description += " [FINAL]"
             linkable_items.append({"id": output_id, "description": description})
         # Add feedbacks
         for feedback_id, feedback in self._feedbacks.items():
-            description = f"Feedback {feedback_id} for output {feedback.output_id}: {feedback.content[:100]}..." if len(feedback.content) > 100 else f"Feedback {feedback_id} for output {feedback.output_id}: {feedback.content}"
+            description = f"Feedback {feedback_id} for output {feedback.output_id}: {feedback.description} - {feedback.suggestion}"
             linkable_items.append({"id": feedback_id, "description": description})
         return linkable_items

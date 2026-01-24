@@ -299,7 +299,7 @@ class MCTSStorage:
         for node_id, node in self._nodes.items():
             description = f"Node {node_id}: visits={node.visits}, wins={node.wins}"
             if node.action:
-                description += f", action={node.action[:50]}..." if len(node.action) > 50 else f", action={node.action}"
+                description += f", action={node.action}"
             if node.is_terminal:
                 description += " [TERMINAL]"
             linkable_items.append({"id": node_id, "description": description})

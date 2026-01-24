@@ -287,7 +287,7 @@ class ReflectionStorage:
             lines.append(f"  - Max cycle: {stats['max_cycle']}")
         if self._outputs:
             latest_output = list(self._outputs.values())[-1]
-            lines.append(f"  Latest output: {latest_output.content[:100]}..." if len(latest_output.content) > 100 else f"  Latest output: {latest_output.content}")
+            lines.append(f"  Latest output: {latest_output.content}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -299,12 +299,12 @@ class ReflectionStorage:
         linkable_items: list[dict[str, str]] = []
         # Add outputs
         for output_id, output in self._outputs.items():
-            description = f"Output {output_id} (cycle {output.cycle}): {output.content[:100]}..." if len(output.content) > 100 else f"Output {output_id} (cycle {output.cycle}): {output.content}"
+            description = f"Output {output_id} (cycle {output.cycle}): {output.content}"
             if output.is_final:
                 description += " [FINAL]"
             linkable_items.append({"id": output_id, "description": description})
         # Add critiques
         for critique_id, critique in self._critiques.items():
-            description = f"Critique {critique_id} for output {critique.output_id}: {critique.content[:100]}..." if len(critique.content) > 100 else f"Critique {critique_id} for output {critique.output_id}: {critique.content}"
+            description = f"Critique {critique_id} for output {critique.output_id}: {critique.overall_assessment}"
             linkable_items.append({"id": critique_id, "description": description})
         return linkable_items

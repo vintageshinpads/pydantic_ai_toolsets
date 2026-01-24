@@ -325,9 +325,7 @@ class PersonaStorage:
         if self._session:
             lines.append(f"  - Session: {self._session.status}, round {stats['current_round']}/{stats['max_rounds']}")
         if self._personas:
-            lines.append(f"  Personas: {', '.join(p.name for p in list(self._personas.values())[:3])}")
-            if len(self._personas) > 3:
-                lines.append(f"    ... and {len(self._personas) - 3} more")
+            lines.append(f"  Personas: {', '.join(p.name for p in self._personas.values())}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -339,15 +337,15 @@ class PersonaStorage:
         linkable_items: list[dict[str, str]] = []
         # Add session
         if self._session:
-            description = f"Session {self._session.session_id}: {self._session.problem[:100]}..." if len(self._session.problem) > 100 else f"Session {self._session.session_id}: {self._session.problem}"
+            description = f"Session {self._session.session_id}: {self._session.problem}"
             linkable_items.append({"id": self._session.session_id, "description": description})
         # Add personas
         for persona_id, persona in self._personas.items():
-            description = f"Persona {persona.name} ({persona.persona_type}): {persona.description[:100]}..." if len(persona.description) > 100 else f"Persona {persona.name} ({persona.persona_type}): {persona.description}"
+            description = f"Persona {persona.name} ({persona.persona_type}): {persona.description}"
             linkable_items.append({"id": persona_id, "description": description})
         # Add responses
         for response_id, response in self._responses.items():
-            description = f"Response from {response.persona_id} (round {response.round_number}): {response.content[:100]}..." if len(response.content) > 100 else f"Response from {response.persona_id} (round {response.round_number}): {response.content}"
+            description = f"Response from {response.persona_id} (round {response.round_number}): {response.content}"
             linkable_items.append({"id": response_id, "description": description})
         return linkable_items
 

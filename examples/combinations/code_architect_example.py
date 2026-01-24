@@ -110,7 +110,7 @@ async def main() -> None:
     try:
         init_result = await agent.run("Start the code architect workflow")
         print("✓ Workflow initialized via agent")
-        print(f"  Response: {init_result.data[:200]}..." if len(init_result.data) > 200 else f"  Response: {init_result.data}")
+        print(f"  Response: {init_result.data}..." if len(init_result.data) > 200 else f"  Response: {init_result.data}")
         print()
     except Exception as e:
         print(f"⚠ Error initializing workflow: {e}")
@@ -126,7 +126,7 @@ async def main() -> None:
     try:
         result = await agent.run(query)
         print("✓ Agent completed")
-        print(f"Result: {result.data[:200]}..." if len(result.data) > 200 else f"Result: {result.data}")
+        print(f"Result: {result.data}..." if len(result.data) > 200 else f"Result: {result.data}")
         print()
     except Exception as e:
         print(f"⚠ Error during execution: {e}")
@@ -138,7 +138,7 @@ async def main() -> None:
     try:
         state_result = await agent.run("Read the unified state to see all toolset states and workflow progress")
         print("✓ Unified state read via agent")
-        print(state_result.data[:500] + "..." if len(state_result.data) > 500 else state_result.data)
+        print(state_result.data + "..." if len(state_result.data) > 500 else state_result.data)
         print()
     except Exception as e:
         print(f"⚠ Error reading state: {e}")
@@ -171,7 +171,7 @@ async def main() -> None:
             )
             orchestrator_storage.create_link(link)
             print("✓ Cross-toolset link created manually (fallback)")
-            print(f"  {link.source_toolset_id}:{link.source_item_id[:8]}... → {link.target_toolset_id}:{link.target_item_id[:8]}... ({link.link_type.value})")
+            print(f"  {link.source_toolset_id}:{link.source_item_id} → {link.target_toolset_id}:{link.target_item_id} ({link.link_type.value})")
             print()
 
     # 10. Demonstrate toolset transitions
@@ -179,7 +179,7 @@ async def main() -> None:
     try:
         transition_result = await agent.run("Suggest the next toolset transition based on current workflow state")
         print("✓ Toolset transition suggested via agent")
-        print(f"  Response: {transition_result.data[:200]}..." if len(transition_result.data) > 200 else f"  Response: {transition_result.data}")
+        print(f"  Response: {transition_result.data}..." if len(transition_result.data) > 200 else f"  Response: {transition_result.data}")
         print()
     except Exception as e:
         print(f"⚠ Error suggesting transition: {e}")

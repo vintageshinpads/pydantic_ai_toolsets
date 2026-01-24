@@ -260,11 +260,11 @@ def create_mcts_toolset(
                     ucb = f" ucb={ucb_val:.2f}" if ucb_val != float("inf") else " ucb=∞"
 
                 lines.append(
-                    f"{indent}[{node.node_id[:8]}] visits={node.visits} "
+                    f"{indent}[{node.node_id}] visits={node.visits} "
                     f"wins={node.wins:.1f} rate={rate}{ucb}{term}"
                 )
                 lines.append(
-                    f"{indent}  {node.content[:70]}{'...' if len(node.content) > 70 else ''}"
+                    f"{indent}  {node.content}"
                 )
 
                 for cid in node.children_ids:
@@ -304,9 +304,9 @@ def create_mcts_toolset(
 
         if select.node_id:
             if select.node_id not in _storage.nodes:
-                available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-                return f"Error: Node '{select.node_id[:8]}...' not found. Available: [{available}]. Call read_mcts."
-            result = f"Selected [{select.node_id[:8]}]"
+                available = ", ".join([n.node_id for n in _storage.nodes.values()])
+                return f"Error: Node '{select.node_id}' not found. Available: [{available}]. Call read_mcts."
+            result = f"Selected [{select.node_id}]"
         else:
             # UCB1 selection from root
             root = next((n for n in _storage.nodes.values() if n.parent_id is None), None)
@@ -339,8 +339,8 @@ def create_mcts_toolset(
                 if not current.is_expanded or current.is_terminal:
                     break
 
-            path_str = " → ".join(f"[{n[:8]}]" for n in path)
-            result = f"Selected [{current.node_id[:8]}] via {path_str}"
+            path_str = " → ".join(f"[{n}]" for n in path)
+            result = f"Selected [{current.node_id}] via {path_str}"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -366,8 +366,8 @@ def create_mcts_toolset(
                 )
                 _storage.nodes = root
             else:
-                available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-                return f"Error: Node '{expand.node_id[:8]}...' not found. Available: [{available}]. Call read_mcts."
+                available = ", ".join([n.node_id for n in _storage.nodes.values()])
+                return f"Error: Node '{expand.node_id}' not found. Available: [{available}]. Call read_mcts."
 
         parent = _storage.nodes[expand.node_id]
         is_terminal_list = expand.is_terminal
@@ -393,7 +393,7 @@ def create_mcts_toolset(
 
         parent.is_expanded = True
 
-        result = f"Expanded [{expand.node_id[:8]}] → {len(expand.children)} children"
+        result = f"Expanded [{expand.node_id}] → {len(expand.children)} children"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -408,8 +408,8 @@ def create_mcts_toolset(
         input_text = sim.model_dump_json() if _metrics else ""
 
         if sim.node_id not in _storage.nodes:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Node '{sim.node_id[:8]}...' not found. Available: [{available}]. Call read_mcts."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Node '{sim.node_id}' not found. Available: [{available}]. Call read_mcts."
 
         # Backpropagate from this node
         current: str | None = sim.node_id
@@ -429,7 +429,7 @@ def create_mcts_toolset(
         if hasattr(_storage, "increment_iteration"):
             _storage.increment_iteration()
 
-        result = f"Simulated [{sim.node_id[:8]}] reward={sim.simulation_result:.2f}, updated {nodes_updated} nodes"
+        result = f"Simulated [{sim.node_id}] reward={sim.simulation_result:.2f}, updated {nodes_updated} nodes"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -444,8 +444,8 @@ def create_mcts_toolset(
         input_text = backprop.model_dump_json() if _metrics else ""
 
         if backprop.node_id not in _storage.nodes:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Node '{backprop.node_id[:8]}...' not found. Available: [{available}]. Call read_mcts."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Node '{backprop.node_id}' not found. Available: [{available}]. Call read_mcts."
 
         current: str | None = backprop.node_id
         nodes_updated = 0
@@ -460,7 +460,7 @@ def create_mcts_toolset(
             else:
                 break
 
-        result = f"Backpropagated from [{backprop.node_id[:8]}] reward={backprop.reward:.2f}, updated {nodes_updated} nodes"
+        result = f"Backpropagated from [{backprop.node_id}] reward={backprop.reward:.2f}, updated {nodes_updated} nodes"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -494,10 +494,10 @@ def create_mcts_toolset(
             else:
                 rate = best_child.wins / best_child.visits if best_child.visits > 0 else 0
                 lines = [
-                    f"Best action: [{best_child.node_id[:8]}]",
+                    f"Best action: [{best_child.node_id}]",
                     f"  Visits: {best_child.visits}",
                     f"  Win rate: {rate:.2%}",
-                    f"  Content: {best_child.content[:100]}{'...' if len(best_child.content) > 100 else ''}",
+                    f"  Content: {best_child.content}",
                 ]
 
                 # Show all children for comparison
@@ -511,7 +511,7 @@ def create_mcts_toolset(
                         c_rate = child.wins / child.visits if child.visits > 0 else 0
                         star = " ←" if child.node_id == best_child.node_id else ""
                         lines.append(
-                            f"  [{cid[:8]}] v={child.visits} rate={c_rate:.2%}{star}"
+                            f"  [{cid}] v={child.visits} rate={c_rate:.2%}{star}"
                         )
 
                 result = "\n".join(lines)
@@ -555,10 +555,10 @@ def get_mcts_system_prompt(storage: MCTSStorageProtocol | None = None) -> str:
             ]
             children.sort(key=lambda x: x[1].visits if x[1] else 0, reverse=True)
 
-            for cid, child in children[:3]:
+            for cid, child in children:
                 if child:
                     rate = child.wins / child.visits if child.visits > 0 else 0
-                    lines.append(f"- [{cid[:8]}] v={child.visits} rate={rate:.2%}")
+                    lines.append(f"- [{cid}] v={child.visits} rate={rate:.2%}")
 
     return "\n".join(lines)
 

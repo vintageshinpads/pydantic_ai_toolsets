@@ -228,11 +228,11 @@ def create_got_toolset(
         # Check for unevaluated nodes
         unevaluated = [n for n in _storage.nodes.values() if n.evaluation_score is None and n.status == "active"]
         if unevaluated:
-            return f"Use evaluate_node on [{unevaluated[0].node_id[:8]}...] to assess quality."
+            return f"Use evaluate_node on [{unevaluated[0].node_id}] to assess quality."
         # Check for low-scoring nodes that could be refined
         low_score = [n for n in _storage.nodes.values() if n.evaluation_score and n.evaluation_score < 70 and n.status == "active"]
         if low_score:
-            return f"Use refine_node on [{low_score[0].node_id[:8]}...] to improve it."
+            return f"Use refine_node on [{low_score[0].node_id}] to improve it."
         # Check for nodes that could be aggregated
         active = [n for n in _storage.nodes.values() if n.status == "active"]
         if len(active) >= 2:
@@ -263,8 +263,8 @@ def create_got_toolset(
                 agg = f" [agg:{len(node.aggregated_from)}]" if node.aggregated_from else ""
                 ref = f" [ref:{node.refinement_count}]" if node.refinement_count else ""
 
-                lines.append(f"  {status_icon} [{node.node_id[:8]}]{score}{sol}{agg}{ref}")
-                lines.append(f"    {node.content[:80]}{'...' if len(node.content) > 80 else ''}")
+                lines.append(f"  {status_icon} [{node.node_id}]{score}{sol}{agg}{ref}")
+                lines.append(f"    {node.content}")
             lines.append("")
 
             # Edges
@@ -273,17 +273,15 @@ def create_got_toolset(
                 for edge in sorted(_storage.edges.values(), key=lambda e: e.edge_id):
                     weight = f" w={edge.weight:.2f}" if edge.weight is not None else ""
                     lines.append(
-                        f"  [{edge.source_id[:8]}] --{edge.edge_type}{weight}--> [{edge.target_id[:8]}]"
+                        f"  [{edge.source_id}] --{edge.edge_type}{weight}--> [{edge.target_id}]"
                     )
                 lines.append("")
 
             # Evaluations summary
             if _storage.evaluations:
                 lines.append("Evaluations:")
-                for ev in sorted(_storage.evaluations.values(), key=lambda e: e.score, reverse=True)[:5]:
-                    lines.append(f"  [{ev.node_id[:8]}]: {ev.score:.0f}/100 → {ev.recommendation}")
-                if len(_storage.evaluations) > 5:
-                    lines.append(f"  ... +{len(_storage.evaluations) - 5} more")
+                for ev in sorted(_storage.evaluations.values(), key=lambda e: e.score, reverse=True):
+                    lines.append(f"  [{ev.node_id}]: {ev.score:.0f}/100 → {ev.recommendation}")
                 lines.append("")
 
             # Summary
@@ -320,7 +318,7 @@ def create_got_toolset(
         )
         _storage.nodes = new_node
 
-        result = f"Created [{node_id[:8]}]"
+        result = f"Created [{node_id}]"
         if node.is_solution:
             result += " ⭐"
 
@@ -337,11 +335,11 @@ def create_got_toolset(
         input_text = edge.model_dump_json() if _metrics else ""
 
         if edge.source_id not in _storage.nodes:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Source '{edge.source_id[:8]}...' not found. Available: [{available}]. Call read_graph."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Source '{edge.source_id}' not found. Available: [{available}]. Call read_graph."
         if edge.target_id not in _storage.nodes:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Target '{edge.target_id[:8]}...' not found. Available: [{available}]. Call read_graph."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Target '{edge.target_id}' not found. Available: [{available}]. Call read_graph."
 
         edge_id = str(uuid.uuid4())
         new_edge = GraphEdge(
@@ -353,7 +351,7 @@ def create_got_toolset(
         )
         _storage.edges = new_edge
 
-        result = f"Edge [{edge.source_id[:8]}] --{edge.edge_type}--> [{edge.target_id[:8]}]"
+        result = f"Edge [{edge.source_id}] --{edge.edge_type}--> [{edge.target_id}]"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -369,8 +367,8 @@ def create_got_toolset(
 
         missing = [nid for nid in aggregate.source_node_ids if nid not in _storage.nodes]
         if missing:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Nodes not found: {[m[:8] for m in missing]}. Available: [{available}]. Call read_graph."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Nodes not found: {missing}. Available: [{available}]. Call read_graph."
 
         node_id = str(uuid.uuid4())
         new_node = GraphNode(
@@ -392,7 +390,7 @@ def create_got_toolset(
             )
             _storage.edges = edge
 
-        result = f"Aggregated [{node_id[:8]}] from {len(aggregate.source_node_ids)} nodes"
+        result = f"Aggregated [{node_id}] from {len(aggregate.source_node_ids)} nodes"
         if aggregate.is_solution:
             result += " ⭐"
 
@@ -409,8 +407,8 @@ def create_got_toolset(
         input_text = refine.model_dump_json() if _metrics else ""
 
         if refine.node_id not in _storage.nodes:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Node '{refine.node_id[:8]}...' not found. Available: [{available}]. Call read_graph."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Node '{refine.node_id}' not found. Available: [{available}]. Call read_graph."
 
         original = _storage.nodes[refine.node_id]
         new_node_id = str(uuid.uuid4())
@@ -434,7 +432,7 @@ def create_got_toolset(
         )
         _storage.edges = edge
 
-        result = f"Refined [{refine.node_id[:8]}] → [{new_node_id[:8]}] (v{new_node.refinement_count})"
+        result = f"Refined [{refine.node_id}] → [{new_node_id}] (v{new_node.refinement_count})"
         if refine.is_solution:
             result += " ⭐"
 
@@ -451,8 +449,8 @@ def create_got_toolset(
         input_text = evaluation.model_dump_json() if _metrics else ""
 
         if evaluation.node_id not in _storage.nodes:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Node '{evaluation.node_id[:8]}...' not found. Available: [{available}]. Call read_graph."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Node '{evaluation.node_id}' not found. Available: [{available}]. Call read_graph."
 
         node = _storage.nodes[evaluation.node_id]
         node.evaluation_score = evaluation.score
@@ -465,7 +463,7 @@ def create_got_toolset(
         )
         _storage.evaluations = node_eval
 
-        result = f"Evaluated [{evaluation.node_id[:8]}]: {evaluation.score:.0f}/100 → {evaluation.recommendation}"
+        result = f"Evaluated [{evaluation.node_id}]: {evaluation.score:.0f}/100 → {evaluation.recommendation}"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -480,13 +478,13 @@ def create_got_toolset(
         input_text = f"{node_id}: {reason}" if _metrics else ""
 
         if node_id not in _storage.nodes:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Node '{node_id[:8]}...' not found. Available: [{available}]. Call read_graph."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Node '{node_id}' not found. Available: [{available}]. Call read_graph."
 
         node = _storage.nodes[node_id]
         node.status = "pruned"
 
-        result = f"Pruned [{node_id[:8]}]: {reason}"
+        result = f"Pruned [{node_id}]: {reason}"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -501,11 +499,11 @@ def create_got_toolset(
         input_text = f"{source_id} -> {target_id}" if _metrics else ""
 
         if source_id not in _storage.nodes:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Source '{source_id[:8]}...' not found. Available: [{available}]. Call read_graph."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Source '{source_id}' not found. Available: [{available}]. Call read_graph."
         if target_id not in _storage.nodes:
-            available = ", ".join([n.node_id[:8] for n in list(_storage.nodes.values())[:5]])
-            return f"Error: Target '{target_id[:8]}...' not found. Available: [{available}]. Call read_graph."
+            available = ", ".join([n.node_id for n in _storage.nodes.values()])
+            return f"Error: Target '{target_id}' not found. Available: [{available}]. Call read_graph."
 
         # BFS to find path
         adj: dict[str, list[str]] = {}
@@ -520,7 +518,7 @@ def create_got_toolset(
             current = path[-1]
 
             if current == target_id:
-                path_str = " → ".join(f"[{n[:8]}]" for n in path)
+                path_str = " → ".join(f"[{n}]" for n in path)
                 result = f"Path found: {path_str}"
 
                 if _metrics is not None:
@@ -535,7 +533,7 @@ def create_got_toolset(
                     if neighbor not in visited:
                         queue.append(path + [neighbor])
 
-        result = f"No path from [{source_id[:8]}] to [{target_id[:8]}]"
+        result = f"No path from [{source_id}] to [{target_id}]"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -576,10 +574,10 @@ def get_got_system_prompt(storage: GoTStorageProtocol | None = None) -> str:
     if evaluated:
         lines.append("")
         lines.append("Top nodes:")
-        for nid, score in evaluated[:3]:
+        for nid, score in evaluated:
             node = storage.nodes.get(nid)
             sol = " ⭐" if node and node.is_solution else ""
-            lines.append(f"- [{nid[:8]}] {score:.0f}/100{sol}")
+            lines.append(f"- [{nid}] {score:.0f}/100{sol}")
 
     return "\n".join(lines)
 

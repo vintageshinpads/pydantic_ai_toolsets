@@ -63,7 +63,7 @@ async def compare_combinations(config: EvaluationConfig) -> dict[str, Any]:
                     for failure in report.failures:
                         if hasattr(failure, "error_message"):
                             case_name = getattr(failure, "name", "unknown")
-                            error_msg = failure.error_message[:500] if len(failure.error_message) > 500 else failure.error_message
+                            error_msg = failure.error_message
                             print(f"  ERROR in case '{case_name}': {error_msg}")
                 else:
                     try:
@@ -72,7 +72,7 @@ async def compare_combinations(config: EvaluationConfig) -> dict[str, Any]:
                         for failure in failures_list:
                             if hasattr(failure, "error_message"):
                                 case_name = getattr(failure, "name", "unknown")
-                                error_msg = failure.error_message[:500] if len(failure.error_message) > 500 else failure.error_message
+                                error_msg = failure.error_message
                                 print(f"  ERROR in case '{case_name}': {error_msg}")
                     except (TypeError, AttributeError):
                         pass

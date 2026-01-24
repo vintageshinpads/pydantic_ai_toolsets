@@ -313,8 +313,7 @@ def get_cot_system_prompt(storage: CoTStorageProtocol | None = None) -> str:
             if thought.branch_id:
                 header += f" [{thought.branch_id}]"
 
-            preview = thought.thought[:80] + "..." if len(thought.thought) > 80 else thought.thought
-            lines.append(f"- {header}: {preview}")
+            lines.append(f"- {header}: {thought.thought}")
 
     # Next thought number hint
     next_num = sorted_thoughts[-1].thought_number + 1 if sorted_thoughts else 1

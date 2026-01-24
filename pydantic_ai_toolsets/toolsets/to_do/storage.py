@@ -235,7 +235,7 @@ class TodoStorage:
             lines.append(f"  - Completion rate: {stats['completion_rate']:.1%}")
         if self._todos:
             latest_todo = self._todos[-1]
-            lines.append(f"  Latest: {latest_todo.content[:100]}..." if len(latest_todo.content) > 100 else f"  Latest: {latest_todo.content} [{latest_todo.status}]")
+            lines.append(f"  Latest: {latest_todo.content} [{latest_todo.status}]")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -246,7 +246,7 @@ class TodoStorage:
         """
         linkable_items: list[dict[str, str]] = []
         for i, todo in enumerate(self._todos):
-            item_id = str(i)
-            description = f"Todo #{i+1} [{todo.status}]: {todo.content[:100]}..." if len(todo.content) > 100 else f"Todo #{i+1} [{todo.status}]: {todo.content}"
+            item_id = todo.todo_id
+            description = f"Todo #{i+1} [{todo.status}]: {todo.content}"
             linkable_items.append({"id": item_id, "description": description})
         return linkable_items

@@ -205,12 +205,12 @@ def create_beam_toolset(
             return "Terminal candidates found. Use get_best_path to find the best solution."
         unscored = [c for c in _storage.candidates.values() if c.score is None]
         if unscored:
-            return f"Use score_candidate on [{unscored[0].candidate_id[:8]}...] to evaluate quality."
+            return f"Use score_candidate on [{unscored[0].candidate_id}] to evaluate quality."
         # Find candidates that can be expanded (non-terminal, scored)
         expandable = [c for c in _storage.candidates.values() if not c.is_terminal and c.score is not None]
         if expandable:
             best = max(expandable, key=lambda c: c.score or 0)
-            return f"Use expand_candidate on [{best.candidate_id[:8]}...] to generate next steps, then prune_beam."
+            return f"Use expand_candidate on [{best.candidate_id}] to generate next steps, then prune_beam."
         return "Create more candidates or mark solutions as terminal."
 
     @toolset.tool(description=READ_BEAM_DESCRIPTION)
@@ -238,7 +238,7 @@ def create_beam_toolset(
                         if c:
                             score = f"{c.score:.0f}" if c.score is not None else "?"
                             term = " ⭐" if c.is_terminal else ""
-                            lines.append(f"    [{cid[:8]}] score={score}{term}")
+                            lines.append(f"    [{cid}] score={score}{term}")
                 lines.append("")
 
             # Candidates by depth
@@ -250,14 +250,12 @@ def create_beam_toolset(
             for depth in sorted(by_depth.keys()):
                 candidates = sorted(by_depth[depth], key=lambda c: c.score or -1, reverse=True)
                 lines.append(f"  Depth {depth}:")
-                for c in candidates[:5]:  # Limit display
+                for c in candidates:
                     score = f"{c.score:.0f}" if c.score is not None else "?"
                     term = " ⭐" if c.is_terminal else ""
-                    parent = f" ←[{c.parent_id[:8]}]" if c.parent_id else " (root)"
-                    lines.append(f"    [{c.candidate_id[:8]}] {score}{term}{parent}")
-                    lines.append(f"      {c.content[:80]}{'...' if len(c.content) > 80 else ''}")
-                if len(candidates) > 5:
-                    lines.append(f"    ... +{len(candidates) - 5} more")
+                    parent = f" ←[{c.parent_id}]" if c.parent_id else " (root)"
+                    lines.append(f"    [{c.candidate_id}] {score}{term}{parent}")
+                    lines.append(f"      {c.content}")
             lines.append("")
 
             # Summary
@@ -306,7 +304,7 @@ def create_beam_toolset(
         step.candidate_ids.append(candidate_id)
         _storage.steps = step
 
-        result = f"Created [{candidate_id[:8]}] at step 0"
+        result = f"Created [{candidate_id}] at step 0"
         if candidate.is_terminal:
             result += " ⭐"
 
@@ -323,8 +321,8 @@ def create_beam_toolset(
         input_text = expand.model_dump_json() if _metrics else ""
 
         if expand.candidate_id not in _storage.candidates:
-            available = ", ".join([c.candidate_id[:8] for c in list(_storage.candidates.values())[:5]])
-            return f"Error: Candidate '{expand.candidate_id[:8]}...' not found. Available: [{available}]. Call read_beam."
+            available = ", ".join([c.candidate_id for c in _storage.candidates.values()])
+            return f"Error: Candidate '{expand.candidate_id}' not found. Available: [{available}]. Call read_beam."
 
         parent = _storage.candidates[expand.candidate_id]
 
@@ -359,7 +357,7 @@ def create_beam_toolset(
             step = BeamStep(step_index=next_step, candidate_ids=new_ids.copy(), beam_width=len(new_ids))
         _storage.steps = step
 
-        result = f"Expanded [{expand.candidate_id[:8]}] → {len(expand.expansions)} candidates at step {next_step}"
+        result = f"Expanded [{expand.candidate_id}] → {len(expand.expansions)} candidates at step {next_step}"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -374,13 +372,13 @@ def create_beam_toolset(
         input_text = score.model_dump_json() if _metrics else ""
 
         if score.candidate_id not in _storage.candidates:
-            available = ", ".join([c.candidate_id[:8] for c in list(_storage.candidates.values())[:5]])
-            return f"Error: Candidate '{score.candidate_id[:8]}...' not found. Available: [{available}]. Call read_beam."
+            available = ", ".join([c.candidate_id for c in _storage.candidates.values()])
+            return f"Error: Candidate '{score.candidate_id}' not found. Available: [{available}]. Call read_beam."
 
         candidate = _storage.candidates[score.candidate_id]
         candidate.score = score.score
 
-        result = f"Scored [{score.candidate_id[:8]}]: {score.score:.0f}/100"
+        result = f"Scored [{score.candidate_id}]: {score.score:.0f}/100"
 
         if _metrics is not None:
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -396,7 +394,7 @@ def create_beam_toolset(
 
         step = next((s for s in _storage.steps if s.step_index == prune.step_index), None)
         if step is None:
-            available_steps = ", ".join([str(s.step_index) for s in _storage.steps[:5]])
+            available_steps = ", ".join([str(s.step_index) for s in _storage.steps])
             return f"Error: Step {prune.step_index} not found. Available steps: [{available_steps}]. Call read_beam."
 
         candidates_with_scores = [
@@ -470,8 +468,8 @@ def create_beam_toolset(
                         if c:
                             score = f"{c.score:.0f}" if c.score is not None else "?"
                             term = " ⭐" if c.is_terminal else ""
-                            lines.append(f"{i+1}. [{cid[:8]}] {score}{term}")
-                            lines.append(f"   {c.content[:100]}{'...' if len(c.content) > 100 else ''}")
+                            lines.append(f"{i+1}. [{cid}] {score}{term}")
+                            lines.append(f"   {c.content}")
                     result = "\n".join(lines)
 
         if _metrics is not None:
@@ -515,9 +513,9 @@ def get_beam_system_prompt(storage: BeamStorageProtocol | None = None) -> str:
     if scored_list:
         lines.append("")
         lines.append("Top candidates:")
-        for c in scored_list[:3]:
+        for c in scored_list:
             term = " ⭐" if c.is_terminal else ""
-            lines.append(f"- [{c.candidate_id[:8]}] {c.score:.0f}/100{term}")
+            lines.append(f"- [{c.candidate_id}] {c.score:.0f}/100{term}")
 
     return "\n".join(lines)
 

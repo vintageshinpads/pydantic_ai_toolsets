@@ -338,7 +338,7 @@ class StorageInspector:
         if hasattr(storage, "questions"):
             state["questions"] = [
                 {
-                    "question_id": q.question_id[:8] + "...",
+                    "question_id": q.question_id,
                     "depth": q.depth,
                     "is_main": q.is_main,
                     "status": q.status.value if hasattr(q.status, "value") else str(q.status),
@@ -349,8 +349,8 @@ class StorageInspector:
         if hasattr(storage, "answers"):
             state["answers"] = [
                 {
-                    "answer_id": a.answer_id[:8] + "...",
-                    "question_id": a.question_id[:8] + "...",
+                    "answer_id": a.answer_id,
+                    "question_id": a.question_id,
                     "confidence_score": a.confidence_score,
                     "requires_followup": a.requires_followup,
                 }
@@ -360,8 +360,8 @@ class StorageInspector:
         if hasattr(storage, "final_answers"):
             state["final_answers"] = [
                 {
-                    "final_answer_id": fa.final_answer_id[:8] + "...",
-                    "main_question_id": fa.main_question_id[:8] + "...",
+                    "final_answer_id": fa.final_answer_id,
+                    "main_question_id": fa.main_question_id,
                     "is_complete": fa.is_complete,
                     "composed_from_count": len(fa.composed_from_answers),
                 }
@@ -449,7 +449,7 @@ class ToolsetEvaluator(ABC, Generic[T, S]):
 
         # Create evaluation result
         result = EvaluationResult(
-            case_name=prompt[:50] + "..." if len(prompt) > 50 else prompt,
+            case_name=prompt,
             toolset_name=self.toolset_name,
             output=run_result.output,
             storage_state=storage_state,

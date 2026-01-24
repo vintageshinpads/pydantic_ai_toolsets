@@ -346,7 +346,7 @@ class SelfAskStorage:
             lines.append(f"  - Max depth: {stats['max_depth_reached']}")
         if self._final_answers:
             latest_fa = list(self._final_answers.values())[-1]
-            lines.append(f"  Latest final answer: {latest_fa.content[:100]}..." if len(latest_fa.content) > 100 else f"  Latest final answer: {latest_fa.content}")
+            lines.append(f"  Latest final answer: {latest_fa.content}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -358,14 +358,14 @@ class SelfAskStorage:
         linkable_items: list[dict[str, str]] = []
         # Add questions
         for question_id, question in self._questions.items():
-            description = f"Question: {question.question[:100]}..." if len(question.question) > 100 else f"Question: {question.question}"
+            description = f"Question: {question.question}"
             linkable_items.append({"id": question_id, "description": description})
         # Add answers
         for answer_id, answer in self._answers.items():
-            description = f"Answer: {answer.content[:100]}..." if len(answer.content) > 100 else f"Answer: {answer.content}"
+            description = f"Answer: {answer.content}"
             linkable_items.append({"id": answer_id, "description": description})
         # Add final answers
         for final_answer_id, final_answer in self._final_answers.items():
-            description = f"Final Answer: {final_answer.content[:100]}..." if len(final_answer.content) > 100 else f"Final Answer: {final_answer.content}"
+            description = f"Final Answer: {final_answer.content}"
             linkable_items.append({"id": final_answer_id, "description": description})
         return linkable_items

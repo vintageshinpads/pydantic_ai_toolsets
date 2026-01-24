@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import time
+import uuid
 from typing import Any
 
 from pydantic_ai import Agent
@@ -182,7 +183,7 @@ def create_todo_toolset(
         input_text = str(todos) if _metrics else ""
 
         _storage.todos = [
-            Todo(content=t.content, status=t.status, active_form=t.active_form) for t in todos
+            Todo(todo_id=str(uuid.uuid4()), content=t.content, status=t.status, active_form=t.active_form) for t in todos
         ]
 
         counts = {"pending": 0, "in_progress": 0, "completed": 0}

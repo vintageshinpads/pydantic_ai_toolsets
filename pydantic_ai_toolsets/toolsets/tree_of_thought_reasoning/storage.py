@@ -300,7 +300,7 @@ class ToTStorage:
             lines.append(f"  - Max depth: {stats['max_depth']}")
         if self._nodes:
             latest_node = list(self._nodes.values())[-1]
-            lines.append(f"  Latest node: {latest_node.content[:100]}..." if len(latest_node.content) > 100 else f"  Latest node: {latest_node.content}")
+            lines.append(f"  Latest node: {latest_node.content}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -312,7 +312,7 @@ class ToTStorage:
         linkable_items: list[dict[str, str]] = []
         # Add nodes
         for node_id, node in self._nodes.items():
-            description = f"Node {node_id}: {node.content[:100]}..." if len(node.content) > 100 else f"Node {node_id}: {node.content}"
+            description = f"Node {node_id}: {node.content}"
             if node.is_solution:
                 description += " [SOLUTION]"
             linkable_items.append({"id": node_id, "description": description})

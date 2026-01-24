@@ -290,7 +290,7 @@ def create_persona_toolset(
                 personas_responded.add(r.persona_id)
         missing = [p for p in _storage.personas if p not in personas_responded]
         if missing:
-            return f"Use add_persona_response for persona [{missing[0][:8]}...]."
+            return f"Use add_persona_response for persona [{missing[0]}]."
         return "All personas responded. Continue dialogue or use synthesize."
 
     @toolset.tool(description=READ_PERSONAS_DESCRIPTION)
@@ -325,7 +325,7 @@ def create_persona_toolset(
                 lines.append(f"  [{persona_id}] {persona.name} ({persona.persona_type})")
                 if persona.expertise_areas:
                     lines.append(f"    Expertise: {', '.join(persona.expertise_areas)}")
-                lines.append(f"    Description: {persona.description[:100]}...")
+                lines.append(f"    Description: {persona.description}")
                 lines.append("")
 
         if not _storage.responses:
@@ -347,7 +347,7 @@ def create_persona_toolset(
                     lines.append(f"    [Round {response.round_number}] {response.response_id}")
                     if response.references:
                         lines.append(f"      References: {', '.join(response.references)}")
-                    lines.append(f"      {response.content[:150]}...")
+                    lines.append(f"      {response.content}")
                     lines.append("")
 
         lines.append("")

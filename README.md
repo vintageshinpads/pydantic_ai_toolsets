@@ -1254,7 +1254,25 @@ You can create custom workflow templates:
 
 ```python
 from pydantic_ai_toolsets.toolsets.meta_orchestrator.types import WorkflowTemplate, Stage
+from pydantic_ai_toolsets import (
+    create_cot_toolset,
+    create_reflection_toolset,
+    CoTStorage,
+    ReflectionStorage,
+    MetaOrchestratorStorage,
+    create_workflow_agent,
+)
 
+# Create storages
+cot_storage = CoTStorage()
+reflection_storage = ReflectionStorage()
+orchestrator_storage = MetaOrchestratorStorage()
+
+# Create toolsets
+cot_toolset = create_cot_toolset(cot_storage, id="cot")
+reflection_toolset = create_reflection_toolset(reflection_storage, id="reflection")
+
+# Define your custom workflow template
 CUSTOM_WORKFLOW = WorkflowTemplate(
     name="custom_workflow",
     toolsets=["cot", "reflection"],
@@ -1278,7 +1296,10 @@ CUSTOM_WORKFLOW = WorkflowTemplate(
     description="Custom workflow for reasoning and reflection",
 )
 
-# Use the custom template
+# Create the agent with your custom template
+# Note: The workflow_template parameter is used directly for agent configuration,
+# but if the agent needs to call start_workflow() with the template name,
+# the template must also be registered in the workflow registry.
 agent = create_workflow_agent(
     model="openai:gpt-4",
     workflow_template=CUSTOM_WORKFLOW,
@@ -1286,6 +1307,42 @@ agent = create_workflow_agent(
     storages={"cot": cot_storage, "reflection": reflection_storage},
     orchestrator_storage=orchestrator_storage,
 )
+
+# IMPORTANT: Register custom template AFTER creating the agent
+# create_workflow_agent() internally calls create_meta_orchestrator_toolset()
+# which registers all predefined templates. Your custom template must be
+# registered after this happens, so it's available when the agent calls
+# start_workflow() or other orchestrator tools that reference templates by name.
+orchestrator_storage.workflow_registry.register(CUSTOM_WORKFLOW)
+```
+
+**Important Note on Registration Order:**
+
+When using `create_workflow_agent()`, the registration order matters:
+
+1. **Create your custom workflow template** (before or after creating storages/toolsets)
+2. **Call `create_workflow_agent()`** - This internally calls `create_meta_orchestrator_toolset()` which registers all predefined templates (research_assistant, creative_problem_solver, etc.)
+3. **Register your custom template** - After the agent is created, register your custom template on the same `orchestrator_storage` instance
+
+**Why register after?** The `workflow_template` parameter is used directly for agent configuration, but if your agent needs to call `start_workflow()` with the template name (or if other orchestrator tools reference templates by name), the template must be in the workflow registry. Registering after `create_workflow_agent()` ensures both predefined and custom templates are available.
+
+**Common Error:** If you register your custom template before calling `create_workflow_agent()` and then the agent tries to use `start_workflow()` with your template name, you may see: `"Workflow template 'your_template' not found. Available templates: research_assistant, creative_problem_solver, ..."` - This happens because the predefined templates are registered during agent creation, overwriting or resetting the registry state. Registering after ensures your custom template is available.
+
+**Alternative: Using `create_meta_orchestrator_toolset()` directly**
+
+If you're using `create_combined_toolset()` instead of `create_workflow_agent()`, you can register your custom template before creating the orchestrator toolset:
+
+```python
+# Create orchestrator storage
+orchestrator_storage = MetaOrchestratorStorage()
+
+# Register custom template BEFORE creating orchestrator toolset
+orchestrator_storage.workflow_registry.register(CUSTOM_WORKFLOW)
+
+# Create orchestrator toolset (this registers predefined templates)
+orchestrator_toolset = create_meta_orchestrator_toolset(orchestrator_storage)
+
+# Both predefined and custom templates are now available
 ```
 
 ### Orchestrator Tools

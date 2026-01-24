@@ -305,16 +305,16 @@ def create_self_ask_toolset(
                 q for q in unanswered if q.depth < MAX_DEPTH
             ]
             if can_ask_sub:
-                return f"Use ask_sub_question or answer_question on [{can_ask_sub[0].question_id[:8]}...] (depth {can_ask_sub[0].depth})."
+                return f"Use ask_sub_question or answer_question on [{can_ask_sub[0].question_id}] (depth {can_ask_sub[0].depth})."
             else:
-                return f"Use answer_question on [{unanswered[0].question_id[:8]}...] (depth {unanswered[0].depth}, max depth reached)."
+                return f"Use answer_question on [{unanswered[0].question_id}] (depth {unanswered[0].depth}, max depth reached)."
         # All questions answered, need to compose
         answered_questions = [
             q for q in _storage.questions.values() if q.status == QuestionStatus.ANSWERED
         ]
         if answered_questions:
             main_q = main_questions[0]
-            return f"All questions answered. Use compose_final_answer for main question [{main_q.question_id[:8]}...]."
+            return f"All questions answered. Use compose_final_answer for main question [{main_q.question_id}]."
         return "Continue asking sub-questions or answering questions."
 
     @toolset.tool(description=READ_SELF_ASK_STATE_DESCRIPTION)
@@ -348,13 +348,13 @@ def create_self_ask_toolset(
             for question in questions:
                 status_icon = "✓" if question.status == QuestionStatus.ANSWERED else "○"
                 main_str = " [MAIN]" if question.is_main else ""
-                lines.append(f"    {status_icon} [{question.question_id[:8]}...]{main_str} - {question.question_text}")
+                lines.append(f"    {status_icon} [{question.question_id}]{main_str} - {question.question_text}")
                 if question.parent_question_id:
                     parent = _storage.questions.get(question.parent_question_id)
                     parent_ref = (
-                        f"[{question.parent_question_id[:8]}...]"
+                        f"[{question.parent_question_id}]"
                         if parent
-                        else f"[{question.parent_question_id[:8]}...] (missing)"
+                        else f"[{question.parent_question_id}] (missing)"
                     )
                     lines.append(f"      Parent: {parent_ref}")
             lines.append("")
@@ -365,9 +365,9 @@ def create_self_ask_toolset(
             for answer in _storage.answers.values():
                 question = _storage.questions.get(answer.question_id)
                 question_ref = (
-                    f"[{answer.question_id[:8]}...]"
+                    f"[{answer.question_id}]"
                     if question
-                    else f"[{answer.question_id[:8]}...] (missing)"
+                    else f"[{answer.question_id}] (missing)"
                 )
                 confidence_str = (
                     f" (confidence: {answer.confidence_score:.1f})"
@@ -375,7 +375,7 @@ def create_self_ask_toolset(
                     else ""
                 )
                 followup_str = " [needs followup]" if answer.requires_followup else ""
-                lines.append(f"  Answer [{answer.answer_id[:8]}...] for question {question_ref}{confidence_str}{followup_str}:")
+                lines.append(f"  Answer [{answer.answer_id}] for question {question_ref}{confidence_str}{followup_str}:")
                 lines.append(f"    {answer.answer_text}")
                 lines.append("")
 
@@ -385,17 +385,15 @@ def create_self_ask_toolset(
             for final_answer in _storage.final_answers.values():
                 main_q = _storage.questions.get(final_answer.main_question_id)
                 main_ref = (
-                    f"[{final_answer.main_question_id[:8]}...]"
+                    f"[{final_answer.main_question_id}]"
                     if main_q
-                    else f"[{final_answer.main_question_id[:8]}...] (missing)"
+                    else f"[{final_answer.main_question_id}] (missing)"
                 )
                 complete_str = " ✓ COMPLETE" if final_answer.is_complete else ""
-                lines.append(f"  Final Answer [{final_answer.final_answer_id[:8]}...] for {main_ref}{complete_str}:")
+                lines.append(f"  Final Answer [{final_answer.final_answer_id}] for {main_ref}{complete_str}:")
                 lines.append(f"    {final_answer.final_answer_text}")
                 if final_answer.composed_from_answers:
-                    answer_refs = ", ".join([f"[{aid[:8]}...]" for aid in final_answer.composed_from_answers[:5]])
-                    if len(final_answer.composed_from_answers) > 5:
-                        answer_refs += f" ... and {len(final_answer.composed_from_answers) - 5} more"
+                    answer_refs = ", ".join([f"[{aid}]" for aid in final_answer.composed_from_answers])
                     lines.append(f"    Composed from: {answer_refs}")
                 lines.append("")
 
@@ -404,7 +402,7 @@ def create_self_ask_toolset(
         if main_questions:
             lines.append("Question Tree:")
             for main_q in main_questions:
-                lines.append(f"  Main: [{main_q.question_id[:8]}...] - {main_q.question_text}")
+                lines.append(f"  Main: [{main_q.question_id}] - {main_q.question_text}")
                 # Build tree recursively
                 def _print_tree(question_id: str, prefix: str = "    ", depth: int = 0) -> None:
                     if depth > MAX_DEPTH:
@@ -418,7 +416,7 @@ def create_self_ask_toolset(
                         is_last = i == len(children) - 1
                         connector = "└── " if is_last else "├── "
                         status_icon = "✓" if child.status == QuestionStatus.ANSWERED else "○"
-                        lines.append(f"{prefix}{connector}{status_icon} [{child.question_id[:8]}...] (depth {child.depth}) - {child.question_text}")
+                        lines.append(f"{prefix}{connector}{status_icon} [{child.question_id}] (depth {child.depth}) - {child.question_text}")
                         if not is_last:
                             _print_tree(child.question_id, prefix + "│   ", depth + 1)
                         else:
@@ -463,7 +461,7 @@ def create_self_ask_toolset(
         if existing_main:
             main_q = existing_main[0]
             return (
-                f"Main question already exists: [{main_q.question_id[:8]}...] - {main_q.question_text}. "
+                f"Main question already exists: [{main_q.question_id}] - {main_q.question_text}. "
                 "Use ask_sub_question to create sub-questions."
             )
 
@@ -495,9 +493,9 @@ def create_self_ask_toolset(
         input_text = item.model_dump_json() if _metrics else ""
 
         if item.parent_question_id not in _storage.questions:
-            available = ", ".join([q.question_id[:8] for q in list(_storage.questions.values())[:5]])
+            available = ", ".join([q.question_id for q in _storage.questions.values()])
             return (
-                f"Error: Parent question '{item.parent_question_id[:8]}...' not found. "
+                f"Error: Parent question '{item.parent_question_id}' not found. "
                 f"Available: [{available}]. Call read_self_ask_state."
             )
 
@@ -506,7 +504,7 @@ def create_self_ask_toolset(
         # CRITICAL: Check depth limit
         if parent_question.depth >= MAX_DEPTH:
             return (
-                f"Error: Cannot create sub-question. Parent question [{item.parent_question_id[:8]}...] "
+                f"Error: Cannot create sub-question. Parent question [{item.parent_question_id}] "
                 f"is at depth {parent_question.depth}, which is the maximum depth ({MAX_DEPTH}). "
                 f"Answer the parent question and compose the final answer instead."
             )
@@ -528,7 +526,7 @@ def create_self_ask_toolset(
         depth_warning = f" (max depth {MAX_DEPTH} reached)" if new_depth >= MAX_DEPTH else ""
         result = (
             f"Created sub-question [{question_id}] at depth {new_depth} "
-            f"from parent [{item.parent_question_id[:8]}...]{depth_warning}: {item.sub_question_text}"
+            f"from parent [{item.parent_question_id}]{depth_warning}: {item.sub_question_text}"
         )
 
         if _metrics is not None:
@@ -544,9 +542,9 @@ def create_self_ask_toolset(
         input_text = item.model_dump_json() if _metrics else ""
 
         if item.question_id not in _storage.questions:
-            available = ", ".join([q.question_id[:8] for q in list(_storage.questions.values())[:5]])
+            available = ", ".join([q.question_id for q in _storage.questions.values()])
             return (
-                f"Error: Question '{item.question_id[:8]}...' not found. "
+                f"Error: Question '{item.question_id}' not found. "
                 f"Available: [{available}]. Call read_self_ask_state."
             )
 
@@ -574,8 +572,8 @@ def create_self_ask_toolset(
         )
         followup_str = " [needs followup]" if item.requires_followup else ""
         result = (
-            f"Answered question [{item.question_id[:8]}...] "
-            f"with answer [{answer_id[:8]}...]{confidence_str}{followup_str}"
+            f"Answered question [{item.question_id}] "
+            f"with answer [{answer_id}]{confidence_str}{followup_str}"
         )
 
         if _metrics is not None:
@@ -591,16 +589,16 @@ def create_self_ask_toolset(
         input_text = item.model_dump_json() if _metrics else ""
 
         if item.main_question_id not in _storage.questions:
-            available = ", ".join([q.question_id[:8] for q in list(_storage.questions.values())[:5]])
+            available = ", ".join([q.question_id for q in _storage.questions.values()])
             return (
-                f"Error: Main question '{item.main_question_id[:8]}...' not found. "
+                f"Error: Main question '{item.main_question_id}' not found. "
                 f"Available: [{available}]. Call read_self_ask_state."
             )
 
         main_question = _storage.questions[item.main_question_id]
         if not main_question.is_main:
             return (
-                f"Error: Question [{item.main_question_id[:8]}...] is not a main question. "
+                f"Error: Question [{item.main_question_id}] is not a main question. "
                 "Use the main question ID to compose the final answer."
             )
 
@@ -610,7 +608,7 @@ def create_self_ask_toolset(
         ]
         if missing_answers:
             return (
-                f"Error: Some answer IDs not found: {[aid[:8] + '...' for aid in missing_answers[:3]]}. "
+                f"Error: Some answer IDs not found: {missing_answers}. "
                 "Call read_self_ask_state to see available answers."
             )
 
@@ -632,7 +630,7 @@ def create_self_ask_toolset(
 
         result = (
             f"Composed final answer [{final_answer_id}] for main question "
-            f"[{item.main_question_id[:8]}...] using {len(item.answer_ids_used)} answer(s)"
+            f"[{item.main_question_id}] using {len(item.answer_ids_used)} answer(s)"
         )
 
         if _metrics is not None:
@@ -656,10 +654,10 @@ def create_self_ask_toolset(
         main_text = (
             main_question.question_text
             if main_question
-            else f"[{final_answer.main_question_id[:8]}...] (missing)"
+            else f"[{final_answer.main_question_id}] (missing)"
         )
 
-        lines: list[str] = [f"Final Answer: [{final_answer.final_answer_id[:8]}...]"]
+        lines: list[str] = [f"Final Answer: [{final_answer.final_answer_id}]"]
         lines.append(f"Main Question: {main_text}")
         if final_answer.is_complete:
             lines.append("Status: ✓ COMPLETE")
@@ -679,10 +677,10 @@ def create_self_ask_toolset(
                     else None
                 )
                 if answer and question:
-                    lines.append(f"  [{answer_id[:8]}...] - Answer to: {question.question_text}")
+                    lines.append(f"  [{answer_id}] - Answer to: {question.question_text}")
                     lines.append(f"    {answer.answer_text}")
                 else:
-                    lines.append(f"  [{answer_id[:8]}...] - (missing)")
+                    lines.append(f"  [{answer_id}] - (missing)")
             lines.append("")
 
         result = "\n".join(lines)
