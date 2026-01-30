@@ -1,5 +1,12 @@
 # Pydantic AI Toolsets
 
+[![Tests](https://github.com/vintageshinpads/pydantic_ai_toolsets/actions/workflows/test.yml/badge.svg)](https://github.com/vintageshinpads/pydantic_ai_toolsets/actions/workflows/test.yml)
+[![codecov](https://codecov.io/gh/vintageshinpads/pydantic_ai_toolsets/branch/master/graph/badge.svg)](https://codecov.io/gh/vintageshinpads/pydantic_ai_toolsets)
+[![PyPI version](https://badge.fury.io/py/pydantic-ai-toolsets.svg)](https://badge.fury.io/py/pydantic-ai-toolsets)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Documentation](https://readthedocs.org/projects/pydantic-ai-toolsets/badge/?version=latest)](https://pydantic-ai-toolsets.readthedocs.io/en/latest/)
+
 A comprehensive collection of reasoning, reflection, and multi-agent toolsets for pydantic-ai agents.
 
 ## Overview
@@ -26,10 +33,15 @@ This package provides a rich set of toolsets that can be used individually or co
 
 ```python
 from pydantic_ai import Agent
-from pydantic_ai_toolsets import create_cot_toolset, CoTStorage
+from pydantic_ai_toolsets import create_cot_toolset, CoTStorage, get_cot_system_prompt
 
 storage = CoTStorage()
 agent = Agent("openai:gpt-4", toolsets=[create_cot_toolset(storage)])
+@agent.instructions
+async def add_prompt() -> str:
+    """Add the chain of thoughts system prompt."""
+    return get_cot_system_prompt(storage)
+
 result = await agent.run("Solve this problem step by step")
 ```
 
