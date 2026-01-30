@@ -71,5 +71,3 @@ __all__ = [
     "BACKPROPAGATE_DESCRIPTION",
     "GET_BEST_ACTION_DESCRIPTION",
 ]
-
-__version__ = "0.2.7"

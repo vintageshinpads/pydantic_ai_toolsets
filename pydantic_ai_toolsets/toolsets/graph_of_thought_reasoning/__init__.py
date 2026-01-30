@@ -80,5 +80,3 @@ __all__ = [
     "PRUNE_NODE_DESCRIPTION",
     "FIND_PATH_DESCRIPTION",
 ]
-
-__version__ = "0.2.7"

@@ -68,5 +68,3 @@ __all__ = [
     "EXTRACT_WEB_CONTENT_DESCRIPTION",
 ]
 
-__version__ = "0.2.7"
-

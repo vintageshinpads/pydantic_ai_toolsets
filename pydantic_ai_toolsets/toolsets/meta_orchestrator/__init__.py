@@ -99,5 +99,3 @@ __all__ = [
     "LINK_TOOLSET_OUTPUTS_DESCRIPTION",
     "GET_WORKFLOW_STATUS_DESCRIPTION",
 ]
-
-__version__ = "0.2.7"

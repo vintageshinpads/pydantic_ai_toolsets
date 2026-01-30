@@ -73,8 +73,8 @@ try:
     version = '.'.join(__version__.split('.')[:2])  # Major.minor for version
 except ImportError:
     # Fallback if package not installed
-    release = '0.2.2'
-    version = '0.2'
+    release = '0.3.0'
+    version = '0.3'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

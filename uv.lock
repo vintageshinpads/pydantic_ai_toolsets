@@ -2348,7 +2348,7 @@ vertexai = [
 
 [[package]]
 name = "pydantic-ai-toolsets"
-version = "0.2.7"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "firecrawl" },

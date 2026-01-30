@@ -71,5 +71,3 @@ __all__ = [
     "PRUNE_BEAM_DESCRIPTION",
     "GET_BEST_PATH_DESCRIPTION",
 ]
-
-__version__ = "0.2.7"

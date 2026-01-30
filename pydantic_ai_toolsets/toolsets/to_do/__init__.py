@@ -44,5 +44,3 @@ __all__ = [
     "TODO_SYSTEM_PROMPT",
     "READ_TODO_DESCRIPTION",
 ]
-
-__version__ = "0.2.7"

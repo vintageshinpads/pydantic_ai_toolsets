@@ -95,5 +95,3 @@ __all__ = [
     "ORCHESTRATE_ROUND_DESCRIPTION",
     "RESOLVE_DEBATE_DESCRIPTION",
 ]
-
-__version__ = "0.2.7"

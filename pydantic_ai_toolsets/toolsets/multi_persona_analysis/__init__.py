@@ -70,5 +70,3 @@ __all__ = [
     "SYNTHESIZE_DESCRIPTION",
 ]
 
-__version__ = "0.2.7"
-

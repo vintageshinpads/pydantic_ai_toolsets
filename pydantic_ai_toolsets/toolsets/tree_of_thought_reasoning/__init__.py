@@ -65,5 +65,3 @@ __all__ = [
     "PRUNE_BRANCH_DESCRIPTION",
     "MERGE_INSIGHTS_DESCRIPTION",
 ]
-
-__version__ = "0.2.7"
