@@ -73,7 +73,7 @@ try:
     version = '.'.join(__version__.split('.')[:2])  # Major.minor for version
 except ImportError:
     # Fallback if package not installed
-    release = '0.3.0'
+    release = '0.3.1'
     version = '0.3'
 
 # -- General configuration ---------------------------------------------------
