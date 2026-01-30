@@ -31,6 +31,13 @@ This package provides a rich set of toolsets that can be used individually or co
 
 ### Quick Start
 
+Works using Openrouter, logifre and firecrawl. Set environment tokens to run smoothly.
+
+```
+uv add pydantic_ai_toolsets
+cp .env.example .env
+```
+
 ```python
 from pydantic_ai import Agent
 from pydantic_ai_toolsets import create_cot_toolset, CoTStorage, get_cot_system_prompt
