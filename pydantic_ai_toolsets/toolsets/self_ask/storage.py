@@ -252,7 +252,7 @@ class SelfAskStorage:
             "questions": {
                 question_id: {
                     "question_id": question.question_id,
-                    "question": question.question,
+                    "question": question.question_text,
                     "depth": question.depth,
                     "is_main": question.is_main,
                     "status": question.status.value if hasattr(question.status, "value") else str(question.status),
@@ -264,7 +264,7 @@ class SelfAskStorage:
                 answer_id: {
                     "answer_id": answer.answer_id,
                     "question_id": answer.question_id,
-                    "content": answer.content,
+                    "content": answer.answer_text,
                     "confidence_score": answer.confidence_score,
                     "requires_followup": answer.requires_followup,
                 }
@@ -274,7 +274,7 @@ class SelfAskStorage:
                 final_answer_id: {
                     "final_answer_id": fa.final_answer_id,
                     "main_question_id": fa.main_question_id,
-                    "content": fa.content,
+                    "content": fa.final_answer_text,
                     "is_complete": fa.is_complete,
                     "composed_from_answers": fa.composed_from_answers,
                 }
@@ -346,7 +346,7 @@ class SelfAskStorage:
             lines.append(f"  - Max depth: {stats['max_depth_reached']}")
         if self._final_answers:
             latest_fa = list(self._final_answers.values())[-1]
-            lines.append(f"  Latest final answer: {latest_fa.content}")
+            lines.append(f"  Latest final answer: {latest_fa.final_answer_text}")
         return "\n".join(lines)
 
     def get_outputs_for_linking(self) -> list[dict[str, str]]:
@@ -358,14 +358,14 @@ class SelfAskStorage:
         linkable_items: list[dict[str, str]] = []
         # Add questions
         for question_id, question in self._questions.items():
-            description = f"Question: {question.question}"
+            description = f"Question: {question.question_text}"
             linkable_items.append({"id": question_id, "description": description})
         # Add answers
         for answer_id, answer in self._answers.items():
-            description = f"Answer: {answer.content}"
+            description = f"Answer: {answer.answer_text}"
             linkable_items.append({"id": answer_id, "description": description})
         # Add final answers
         for final_answer_id, final_answer in self._final_answers.items():
-            description = f"Final Answer: {final_answer.content}"
+            description = f"Final Answer: {final_answer.final_answer_text}"
             linkable_items.append({"id": final_answer_id, "description": description})
         return linkable_items

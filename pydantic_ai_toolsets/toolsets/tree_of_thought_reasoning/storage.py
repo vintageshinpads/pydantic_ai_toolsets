@@ -293,7 +293,7 @@ class ToTStorage:
         """
         stats = self.get_statistics()
         lines: list[str] = []
-        lines.append(f"Tree of Thought: {stats['total_nodes']} nodes, {stats['total_evaluations']} evaluations")
+        lines.append(f"Tree of Thought: {stats['total_nodes']} nodes, {stats['evaluations']} evaluations")
         if stats.get("solution_nodes", 0) > 0:
             lines.append(f"  - {stats['solution_nodes']} solution nodes")
         if stats.get("max_depth", 0) > 0:

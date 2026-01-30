@@ -278,7 +278,7 @@ class MCTSStorage:
         """
         stats = self.get_statistics()
         lines: list[str] = []
-        lines.append(f"MCTS: {stats['total_nodes']} nodes, {stats['total_iterations']} iterations")
+        lines.append(f"MCTS: {stats['total_nodes']} nodes, {stats['iterations']} iterations")
         if stats.get("best_node_id"):
             lines.append(f"  - Best node: {stats['best_node_id']}")
         if stats.get("max_depth", 0) > 0:
@@ -298,8 +298,6 @@ class MCTSStorage:
         linkable_items: list[dict[str, str]] = []
         for node_id, node in self._nodes.items():
             description = f"Node {node_id}: visits={node.visits}, wins={node.wins}"
-            if node.action:
-                description += f", action={node.action}"
             if node.is_terminal:
                 description += " [TERMINAL]"
             linkable_items.append({"id": node_id, "description": description})

@@ -138,7 +138,7 @@ async def main() -> None:
         # The agent can call read_unified_state tool
         state_result = await agent.run("Read the unified state to see all toolset states and workflow progress")
         print("✓ Unified state read via agent")
-        print(state_result.data[:500] + "..." if len(state_result.data) > 500 else state_result.data)
+        print(state_result.data + "..." if len(state_result.data) > 500 else state_result.data)
         print()
     except Exception as e:
         print(f"⚠ Error reading state: {e}")
@@ -159,7 +159,7 @@ async def main() -> None:
             link_prompt = f"Link the search result {search_result_id} to the self-ask question {question_id} as a reference"
             link_result = await agent.run(link_prompt)
             print("✓ Cross-toolset link created via agent")
-            print(f"  Response: {link_result.data[:200]}..." if len(link_result.data) > 200 else f"  Response: {link_result.data}")
+            print(f"  Response: {link_result.data}..." if len(link_result.data) > 200 else f"  Response: {link_result.data}")
             print()
         except Exception as e:
             print(f"⚠ Error creating link via agent: {e}")
@@ -187,7 +187,7 @@ async def main() -> None:
         # The agent can call suggest_toolset_transition tool
         transition_result = await agent.run("Suggest the next toolset transition based on current workflow state")
         print("✓ Toolset transition suggested via agent")
-        print(f"  Response: {transition_result.data[:200]}..." if len(transition_result.data) > 200 else f"  Response: {transition_result.data}")
+        print(f"  Response: {transition_result.data}..." if len(transition_result.data) > 200 else f"  Response: {transition_result.data}")
         print()
     except Exception as e:
         print(f"⚠ Error suggesting transition: {e}")
